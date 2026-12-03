@@ -10,7 +10,6 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 resolution;
-    vec2 parallax;      // small shift that follows the mouse
     vec2 rippleCenter;  // 0..1
     float time;
     float energy;       // overall strength, 0..1
@@ -126,13 +125,12 @@ void main() {
     vec2 uv = qt_TexCoord0;
     float aspect = resolution.x / resolution.y;
     vec2 p = vec2(uv.x * aspect, uv.y);
-    vec2 far = p + parallax * 0.012;   // the sky moves less than the tendrils
 
     // A far galaxy: a tilted band of violet cloud with a rose heart, fading to
     // near black at the edges. Kept dim, so it never competes with the page.
     float drift = time * 0.006;
     vec2 c = uv - 0.5;
-    vec2 g = far - vec2(aspect * 0.5, 0.5);
+    vec2 g = p - vec2(aspect * 0.5, 0.5);
     g = mat2(0.974, 0.225, -0.225, 0.974) * g;   // tilt
     vec2 flat2 = g * vec2(1.5, 3.1);
     float big = cloud(flat2 * 1.1 + vec2(drift, 4.0));
@@ -145,16 +143,15 @@ void main() {
     vec3 color = VOID + INDIGO * (0.10 + 0.85 * body * smoothstep(0.20, 0.75, big)) * power;
     color += vec3(0.030, 0.020, 0.420) * body * smoothstep(0.35, 0.75, fine) * power;
     color += VIOLET * body * smoothstep(0.45, 0.75, big) * lanes * 0.42 * power;
-    color += vec3(0.130, 0.010, 0.150) * smoothstep(0.48, 0.80, cloud(far * 1.3 + 17.0)) * 0.55 * power;
+    color += vec3(0.130, 0.010, 0.150) * smoothstep(0.48, 0.80, cloud(p * 1.3 + 17.0)) * 0.55 * power;
     vec3 rose = mix(vec3(0.32, 0.10, 0.85), vec3(0.95, 0.16, 0.62), smoothstep(-0.10, 0.30, g.x + (fine - 0.5) * 0.5));
     color += rose * heart * lanes * (0.25 + 0.75 * big) * 0.62 * energy;
 
     float crowd = 0.45 + 1.1 * body + 1.2 * heart;
-    color += (stars(far, 24.0, 1.7) + stars(far + 0.3, 46.0, 5.3) * 0.8 + stars(far + 0.7, 74.0, 8.1) * 0.6 * body)
+    color += (stars(p, 24.0, 1.7) + stars(p + 0.3, 46.0, 5.3) * 0.8 + stars(p + 0.7, 74.0, 8.1) * 0.6 * body)
            * crowd * (0.20 + 0.80 * energy);
     color *= 1.0 - 0.45 * smoothstep(0.35, 0.85, length(c));   // vignette
 
-    p += parallax * 0.02;
     vec3 light = vec3(0.0);
     // Each opens from a tight cord into a loose fan.
     light += tendril(ACROSS(sweep, p.x), p.x * 1.2, 0.024 + 0.040 * smoothstep(0.25, 1.0, uv.x), 0.13, BLUE, ORCHID) * grow(uv.x, 0.0) * 0.9;
@@ -167,15 +164,22 @@ void main() {
     color += light * 1.25 * energy * (0.92 + 0.08 * sin(time * 0.7)) * mix(0.15, 1.0, calm);
 
     if (ripple > 0.001) {
-        // A soft burst: rays and one spreading wave. Never a full-screen flash.
+        // A soft bloom that swells and fades, sending out one thin pulse.
         vec2 from = (uv - rippleCenter) * vec2(aspect, 1.0);
         float r = length(from), age = 1.0 - ripple;
-        float wave = r - age * 1.5;
+        float swell = smoothstep(0.0, 0.13, age) * smoothstep(0.62, 0.16, age);
+        float size = 0.055 + 0.10 * age;
+        float core = exp(-r * r / (size * size));
+        float halo = exp(-r / (size * 3.2));
+        // The pulse slows as it travels, and bends slightly like something alive.
         float a = atan(from.y, from.x);
-        float spokes = pow(noise(vec2((a + 3.2) * 9.0, r * 1.5 - age * 5.0)), 3.0);
-        color += mix(ICE, PINK, 0.5 + 0.5 * sin(a * 3.0)) * exp(-wave * wave * 110.0) * ripple * 0.50 * energy;
-        color += mix(BLUE, ICE, spokes) * spokes * exp(-r * 2.2) * ripple * ripple * 1.3 * energy;
-        color += ICE * exp(-r * r * 30.0) * ripple * ripple * ripple * 0.8 * energy;
+        float reach = 0.05 + 1.15 * (1.0 - pow(ripple, 2.5));
+        float d = r - reach - 0.008 * sin(a * 3.0 + time) * age;
+        float line = 0.0035 + 0.006 * age;
+        float pulse = exp(-d * d / (line * line)) + 0.35 * exp(-abs(d) / 0.05) * step(d, 0.0) + 0.35 * exp(-abs(d) / 0.015) * step(0.0, d);
+        vec3 tint = mix(BLUE, ORCHID, 0.5 + 0.5 * sin(a * 2.0 - age * 2.0));
+        color += (vec3(0.75, 0.80, 1.0) * core * 0.95 + mix(PURPLE, BLUE, smoothstep(0.0, 0.4, r)) * halo * 0.55) * swell * energy;
+        color += tint * pulse * smoothstep(0.0, 0.12, age) * ripple * ripple * 0.60 * energy;
     }
 
     color = 1.0 - exp(-color * 1.2);

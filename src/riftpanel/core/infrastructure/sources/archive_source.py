@@ -8,6 +8,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from ...domain.books import join_location
 from ...domain.enums import SourceType
 from ...domain.exceptions import CorruptArchiveError, SourceUnavailableError, UnsafeArchiveError
 from ...domain.models import SkippedFile, SourceEntry
@@ -27,10 +28,11 @@ def _is_unsafe(name: str) -> bool:
 class ArchivePageSource:
     source_type = SourceType.ARCHIVE
 
-    def __init__(self, path: Path, limits: SourceLimits | None = None) -> None:
+    def __init__(self, path: Path, limits: SourceLimits | None = None, folder: str = "") -> None:
         self._limits = limits or SourceLimits()
         self._lock = threading.Lock()
-        self.location = str(path.resolve())
+        self._folder = folder
+        self.location = join_location(str(path.resolve()), folder)
         self.title = path.stem
         try:
             self._zip = zipfile.ZipFile(path)
@@ -103,6 +105,21 @@ class ArchivePageSource:
         if len(data) > limit:
             raise UnsafeArchiveError(f"Page file is too large: {locator}")
         return data
+
+    def read_info(self) -> bytes | None:
+        limit = self._limits.max_info_bytes
+        try:
+            for info in self._zip.infolist():
+                if self._folder and not info.filename.startswith(self._folder + "/"):
+                    continue
+                if info.filename.rsplit("/", 1)[-1].lower() != "comicinfo.xml" or info.file_size > limit:
+                    continue
+                with self._lock, self._zip.open(info) as member:
+                    data = member.read(limit + 1)
+                return data if len(data) <= limit else None
+        except (*_READ_ERRORS, ValueError):
+            pass
+        return None
 
     def close(self) -> None:
         with self._lock:

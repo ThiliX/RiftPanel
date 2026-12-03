@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 THUMBNAIL_BOX = (240, 360)
 COVER_BOX = (480, 720)
+WIDE_BOX = (1300, 2000)  # fills the home page
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +51,7 @@ class PageLoader:
         self._cache: LruCache[DecodedImage] = LruCache(memory_bytes)
         self._open: dict[int, _OpenComic] = {}
         self._covers: dict[int, CoverRef] = {}
+        self._backs: dict[int, CoverRef] = {}
         self._lock = threading.Lock()
         self._next_session = 1
         self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="preload")
@@ -122,22 +124,26 @@ class PageLoader:
         with self._lock:
             self._covers = covers
 
-    def cover(self, comic_id: int) -> DecodedImage:
+    def set_back(self, comic_id: int, back: CoverRef) -> None:
+        with self._lock:
+            self._backs[comic_id] = back
+
+    def cover(self, comic_id: int, back: bool = False, wide: bool = False) -> DecodedImage:
         """A library cover. Once cached it works even if the comic's files are missing."""
         with self._lock:
-            ref = self._covers.get(comic_id)
+            ref = (self._backs if back else self._covers).get(comic_id)
         if ref is None:
             raise SourceUnavailableError("This comic has no cover.")
         page = ref.page
         # Keyed by content where possible, so relinking a comic keeps its cover.
         identity = page.checksum or f"{ref.location}|{page.locator}|{page.file_size}"
-        key = f"cover|{identity}|{page.rotation}"
+        key = f"{'wide' if wide else 'cover'}|{identity}|{page.rotation}"
         cached = self._thumbnails.get(key)
         if cached is not None:
             return cached
         source = open_source(ref.location)
         try:
-            image = self._processor.decode(source.read(page.locator), *COVER_BOX, page.rotation)
+            image = self._processor.decode(source.read(page.locator), *(WIDE_BOX if wide else COVER_BOX), page.rotation)
         finally:
             source.close()
         self._thumbnails.put(key, image)

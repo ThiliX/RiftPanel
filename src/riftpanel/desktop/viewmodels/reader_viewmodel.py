@@ -28,6 +28,8 @@ class ReaderViewModel(QObject):
         self._session = 0
         self._comic_id = 0
         self._layout_key: tuple = ()
+        self._resume = 0  # the bookmarked page, when opened at the cover instead
+        self._at_cover = False  # opened at the cover, which then stands alone
         self._calculator = SpreadCalculator(0)
         self._index = 0
         self._decode_height = 0
@@ -35,8 +37,10 @@ class ReaderViewModel(QObject):
         settings.changed.connect(self._on_settings)
 
     # -- opening and closing --------------------------------------------------
-    def open(self, session: int, comic: Comic, page: int = 0, comic_id: int = 0) -> None:
+    def open(self, session: int, comic: Comic, page: int = 0, comic_id: int = 0, at_cover: bool = False, resume: int = 0) -> None:
         self.close()
+        self._resume = resume
+        self._at_cover = at_cover
         self._session, self._comic, self._comic_id = session, comic, comic_id
         self._rebuild()
         self._index = self._calculator.spread_for_page(page)
@@ -47,6 +51,9 @@ class ReaderViewModel(QObject):
 
     def _report_position(self) -> None:
         at_end = self._index >= len(self._calculator) - 1
+        # Looking around from the cover never moves the bookmark back.
+        if self._resume and self.first_page < self._resume and not at_end:
+            return
         self.positionChanged.emit(self._comic_id, self.first_page, at_end)
 
     @Slot()
@@ -56,6 +63,8 @@ class ReaderViewModel(QObject):
         if self._session:
             self._loader.close(self._session)
         self._session, self._comic, self._comic_id, self._index = 0, None, 0, 0
+        self._at_cover = False
+        self._resume = 0
         self._rebuild()
         self.comicChanged.emit()
 
@@ -67,6 +76,8 @@ class ReaderViewModel(QObject):
             self.layoutChanged.emit()
 
     def _on_settings(self) -> None:
+        if self._settings.value("cover_alone"):
+            self._at_cover = False  # from here on the setting decides
         if self._key() == self._layout_key:
             return
         page = self.first_page  # stay on the same page when the layout changes
@@ -79,7 +90,7 @@ class ReaderViewModel(QObject):
         value = self._settings.value
         own = self._comic.reading_direction if self._comic else None
         direction = own.value if own else value("reading_direction")
-        return (value("page_mode"), direction, value("cover_alone"))
+        return (value("page_mode"), direction, value("cover_alone") or self._at_cover)
 
     def _rebuild(self) -> None:
         self._layout_key = self._key()
@@ -117,6 +128,7 @@ class ReaderViewModel(QObject):
         # The median ignores the odd fold-out when choosing the book's shape.
         return median(p.aspect for p in self._comic.pages) if self._comic else 0.65
 
+    resumePage = Property(int, lambda self: self._resume, notify=comicChanged)
     isOpen = Property(bool, lambda self: self._comic is not None, notify=comicChanged)
     title = Property(str, lambda self: self._comic.title if self._comic else "", notify=comicChanged)
     comicId = Property(int, lambda self: self._comic_id, notify=comicChanged)
@@ -153,6 +165,10 @@ class ReaderViewModel(QObject):
             self.spreadChanged.emit()
             self._report_position()
             self._preload()
+
+    @Slot(int, result=int)
+    def spreadOf(self, page: int) -> int:  # noqa: N802
+        return self._calculator.spread_for_page(page)
 
     @Slot(int)
     def goToPage(self, page: int) -> None:  # noqa: N802

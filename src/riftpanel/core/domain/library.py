@@ -89,6 +89,87 @@ class ComicSummary:
         return min(1.0, (self.progress.current_page + 1) / self.page_count)
 
 
+@dataclass(frozen=True, slots=True)
+class ShelfItem:
+    """A comic, or a whole series under its first book's cover."""
+
+    comic: ComicSummary
+    books: tuple[ComicSummary, ...] = ()
+
+    @property
+    def title(self) -> str:
+        return self.comic.series if self.books else self.comic.title
+
+
+def series_key(comic: ComicSummary) -> str:
+    return " ".join(comic.series.split()).casefold()
+
+
+def book_order(comic: ComicSummary):
+    return (natural_text_key(comic.issue_number), natural_text_key(comic.title), comic.id)
+
+
+def in_series(comics: Iterable[ComicSummary], key: str) -> list[ComicSummary]:
+    return sorted((c for c in comics if key and series_key(c) == key), key=book_order)
+
+
+def stack(found: Iterable[ComicSummary], everything: Iterable[ComicSummary]) -> list[ShelfItem]:
+    """Show each series with several books once, at the place of its first match."""
+    series: dict[str, list[ComicSummary]] = {}
+    for comic in everything:
+        series.setdefault(series_key(comic), []).append(comic)
+    shown: set[str] = set()
+    items: list[ShelfItem] = []
+    for comic in found:
+        key = series_key(comic)
+        if not key or len(series[key]) < 2:
+            items.append(ShelfItem(comic))
+        elif key not in shown:
+            shown.add(key)
+            books = sorted(series[key], key=book_order)
+            items.append(ShelfItem(books[0], tuple(books)))
+    return items
+
+
+class Reason(str, Enum):
+    CONTINUE = "continue"
+    NEXT = "next"  # the book before it in the series is finished
+    NEW = "new"
+    AGAIN = "again"
+
+
+@dataclass(frozen=True, slots=True)
+class Pick:
+    """A book the home page offers, and how many books its series has."""
+
+    comic: ComicSummary
+    reason: Reason
+    books: int = 0
+
+
+def picks(everything: Iterable[ComicSummary], limit: int = 9) -> list[Pick]:
+    """What to read next: one book per series, the latest read first."""
+    everything = sorted(everything, key=lambda c: (c.created_at, c.id), reverse=True)
+    found: list[tuple[int, str, Pick]] = []
+    for item in stack(everything, everything):
+        books = item.books or (item.comic,)
+        opened = max(c.progress.last_opened_at or "" for c in books)
+        reading = [c for c in books if c.status is Status.READING]
+        unread = [c for c in books if c.status is Status.UNREAD]
+        if reading:
+            rank, comic, reason = 0, max(reading, key=lambda c: c.progress.last_opened_at or ""), Reason.CONTINUE
+        elif unread:
+            started = len(unread) < len(books)
+            rank, comic = (0 if started else 1), unread[0]
+            reason = Reason.NEXT if started else Reason.NEW
+        else:
+            rank, comic, reason = 2, books[0], Reason.AGAIN
+        found.append((rank, opened, Pick(comic, reason, len(item.books))))
+    found.sort(key=lambda f: f[1], reverse=True)  # stable: newest first among equals
+    found.sort(key=lambda f: f[0])
+    return [pick for _, _, pick in found[:limit]]
+
+
 def browse(
     comics: Iterable[ComicSummary],
     category: Category = Category.ALL,

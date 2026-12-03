@@ -10,6 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ...core.application.services.library_service import LibraryService
+from ...core.domain.books import split_location
 from ...core.domain.exceptions import LibraryError
 from ...core.infrastructure.cache.thumbnail_cache import ThumbnailDiskCache
 from ...core.infrastructure.imaging.page_loader import PageLoader
@@ -20,7 +21,7 @@ log = logging.getLogger(__name__)
 
 def _exists(location: str) -> bool:
     try:
-        return Path(location).exists()
+        return Path(split_location(location)[0]).exists()
     except (OSError, ValueError):
         return False
 

@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 
+from ...domain.books import find_books, join_location, separate, split_location
 from ...domain.enums import ReadingDirection
 from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
 from ...domain.library import Bookmark, Collection, ComicSummary
@@ -33,10 +34,16 @@ class LibraryService:
         return comic
 
     def find_by_source(self, location: str) -> int | None:
-        return self._repository.find_by_source(location)
+        """Also finds a book from a file that was separated into books."""
+        found = self._repository.find_by_source(location)
+        if found is not None:
+            return found
+        start = join_location(location, "x")[:-1].casefold()
+        ids = [c.id for c in self._repository.summaries() if c.source_location.casefold().startswith(start)]
+        return min(ids, default=None)
 
     def add(self, comic: Comic) -> int:
-        if self._repository.find_by_source(comic.source_location) is not None:
+        if self.find_by_source(comic.source_location) is not None:
             raise DuplicateComicError("This comic is already in your library.")
         return self._repository.add(comic, self._clock())
 
@@ -52,6 +59,14 @@ class LibraryService:
             moved = places.get(locator, min(at, len(comic.pages) - 1))
             if moved != progress.current_page:
                 self._repository.save_progress(comic_id, replace(progress, current_page=moved))
+
+    def split(self, comic_id: int, series: str = "") -> list[int]:
+        """Separate a comic that holds several books. Returns their ids in order."""
+        comic = self.get(comic_id)
+        books = find_books(comic.all_pages)
+        if not books:
+            raise LibraryError("This comic is a single book.")
+        return self._repository.split(comic_id, separate(comic, books, series), self._clock())
 
     def remove(self, comic_id: int) -> None:
         """Forget a comic. The user's files are never touched."""
@@ -73,10 +88,12 @@ class LibraryService:
 
     def relink(self, comic_id: int, source: PageSource) -> None:
         """Point a comic at the new place its files moved to, after checking it."""
-        owner = self._repository.find_by_source(source.location)
+        _, folder = split_location(self.get(comic_id).source_location)
+        location = join_location(split_location(source.location)[0], folder)
+        owner = self._repository.find_by_source(location)
         if owner not in (None, comic_id):
             raise DuplicateComicError("Another comic in your library already uses that location.")
-        self._repository.relocate(comic_id, source.location, source.source_type.value, self._clock())
+        self._repository.relocate(comic_id, location, source.source_type.value, self._clock())
 
     # -- progress -----------------------------------------------------------
     def open(self, comic_id: int) -> tuple[Comic, int]:

@@ -6,11 +6,15 @@
 
 RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
 
-> **Status:** version 1.2.0. See the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md).
+> **Status:** version 1.3.0. See the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md).
 
 ## What works today
 
 - Opens image folders, CBZ files and ZIP files (JPG, PNG, WEBP)
+- Opens on a home page with the book you are reading and what to read next
+- Separates a file or folder of several books, and shows a series under its first cover
+- Finds ads, scanner logos and repeated pages for you to review and leave out
+- Reads who made a comic, on your PC, and lets you correct it
 - Saves comics in a library with covers, search, status filter, sorting, favorites and collections
 - Zoom up to 500% and drag to look around
 - Bookmarks with notes

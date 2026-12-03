@@ -6,7 +6,41 @@ import "../components" as C
 // One comic: cover, facts, reading and organizing actions.
 FocusScope {
     id: screen
-    readonly property var comic: library.detail
+    // Kept while leaving, so the covers stay in place for the flight back.
+    property var comic: ({})
+    Connections {
+        target: library
+        function onSelectionChanged() { if (library.selectedId > 0) screen.comic = library.detail }
+    }
+    property bool coverAway: false   // the cover is still travelling here
+    function coverRect() {
+        const at = front.mapToItem(null, 0, 0)
+        return Qt.rect(at.x, at.y, front.width, front.height)
+    }
+    property bool flipped: false     // the back cover faces you
+    property real flip: 0            // degrees turned
+    // What the book shows when it flies off with its back to you.
+    property var madePicture: null
+    function backSource() { return text("back") !== "" ? text("back") : madePicture ? String(madePicture.url) : "" }
+    function turnOver() {
+        flipped = !flipped
+        turning.stop()
+        turning.to = flipped ? 180 : 0
+        turning.duration = C.Theme.still ? 0 : 620
+        turning.start()
+    }
+    function showFront() { turning.stop(); flipped = false; flip = 0 }
+    onFlippedChanged: if (flipped) madePicture = null
+    NumberAnimation {
+        id: turning
+        target: screen; property: "flip"; easing.type: Easing.InOutCubic
+        onFinished: if (screen.flipped && madeBack.visible) madeBack.grabToImage(picture => screen.madePicture = picture)
+    }
+    // Started, past the first page, and not finished.
+    readonly property bool canContinue: (comic.started ?? false) && !comic.completed && (comic.page ?? 1) > 1
+    // The book opens at its cover; the button continues where you left off.
+    function readCover() { if (!library.busy) library.readCover(library.selectedId) }
+    function read() { if (!library.busy) library.read(library.selectedId) }
     readonly property bool narrow: width < 860
     readonly property int pages: comic.pages ?? 0
     readonly property string pageCount: pages + (pages === 1 ? " page" : " pages")
@@ -17,6 +51,7 @@ FocusScope {
     FolderDialog { id: folderDialog; title: "Find this comic's folder"; onAccepted: library.relink(selectedFolder) }
     FileDialog { id: fileDialog; title: "Find this comic's file"; nameFilters: ["Comic archives (*.cbz *.zip)"]; onAccepted: library.relink(selectedFile) }
     C.NameDialog { id: nameDialog }
+    C.CreditsDialog { id: creditsDialog }
     C.ConfirmDialog {
         id: removeDialog
         objectName: "removeDialog"
@@ -26,11 +61,11 @@ FocusScope {
         onConfirmed: library.removeSelected()
     }
 
-    C.IconButton { x: 16; y: 14; iconName: "back"; hint: "Back to library (Esc)"; onClicked: library.select(0) }
+    C.IconButton { x: 16; y: 14; iconName: "back"; hint: "Back (Esc)"; onClicked: library.select(0) }
 
     Flickable {
         anchors { fill: parent; topMargin: 64 }
-        contentHeight: body.height + 40
+        contentHeight: body.height + 58
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { }
@@ -38,24 +73,121 @@ FocusScope {
         Item {
             id: body
             x: Math.max(28, (screen.width - width) / 2)
-            width: Math.min(1040, screen.width - 56)
+            y: 18   // room for the bookmark above the book
+            width: Math.min(1160, screen.width - 56)
             height: Math.max(cover.height, info.height)
 
-            Rectangle {
+            Item {
                 id: cover
-                width: screen.narrow ? 190 : 340
-                height: width * 1.5
-                color: C.Theme.panel
-                radius: 6
-                Image {
-                    id: art
-                    anchors.fill: parent
-                    asynchronous: true
-                    mipmap: true
-                    fillMode: Image.PreserveAspectFit
-                    source: screen.text("cover")
+                opacity: screen.coverAway ? 0 : 1
+                readonly property bool hasBack: screen.pages > 1
+                readonly property real aspect: Math.max(0.58, screen.comic.aspect ?? 0.667)
+                // As large as fits beside the facts without scrolling.
+                width: Math.round(screen.narrow ? 240 : Math.max(300, Math.min(460, body.width * 0.42,
+                    (screen.height - 64 - 42 - controls.height) * aspect)))
+                height: front.height + controls.height
+
+                Item {
+                    id: front
+                    width: parent.width
+                    height: Math.round(width / cover.aspect)
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open at the cover"
+                    Accessible.onPressAction: screen.readCover()
+                    Keys.onReturnPressed: screen.readCover()
+                    Keys.onSpacePressed: screen.readCover()
+                    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: screen.readCover() }
+
+                    Item {
+                        id: turned
+                        anchors.fill: parent
+                        // Lifts a little when pointed at, and while it turns.
+                        readonly property real lift: Math.sin(Math.PI * screen.flip / 180)
+                        property real hover: over.hovered && !C.Theme.still ? 0.012 : 0
+                        Behavior on hover { NumberAnimation { duration: C.Theme.quick; easing.type: Easing.OutQuad } }
+                        readonly property bool showsBack: screen.flip > 90
+                        scale: 1 + hover - lift * 0.15
+                        transform: Rotation {
+                            origin.x: turned.width / 2; origin.y: turned.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            distanceToPlane: turned.height * 2.5
+                            // The back is drawn facing you, so it never appears mirrored.
+                            angle: turned.showsBack ? screen.flip - 180 : screen.flip
+                        }
+                        Repeater {
+                            model: 6
+                            Rectangle {
+                                required property int index
+                                anchors.fill: parent
+                                anchors.margins: -index * 2
+                                anchors.topMargin: 6 - index * 2
+                                anchors.bottomMargin: -index * 2 - 5
+                                radius: 4 + index * 2
+                                color: "#14000000"
+                            }
+                        }
+                        Rectangle { anchors.fill: parent; color: C.Theme.panel; radius: 3 }
+                        component Picture: Image {
+                            anchors.fill: parent
+                            asynchronous: true
+                            mipmap: true
+                            clip: true
+                            fillMode: Image.PreserveAspectCrop
+                            verticalAlignment: Image.AlignTop
+                        }
+                        Picture { id: art; source: screen.text("cover"); visible: !turned.showsBack }
+                        Picture { id: backArt; source: screen.text("back"); visible: turned.showsBack && screen.text("back") !== "" }
+                        // No back cover in the files: one made from the front.
+                        C.MadeBack {
+                            id: madeBack
+                            anchors.fill: parent
+                            visible: turned.showsBack && screen.text("back") === ""
+                            cover: screen.text("cover")
+                            title: screen.text("title")
+                            description: screen.text("description")
+                        }
+                        C.Label {
+                            anchors.centerIn: parent
+                            visible: !madeBack.visible && (turned.showsBack ? backArt : art).status === Image.Error
+                            text: turned.showsBack ? "No back cover" : "No cover"
+                            color: C.Theme.textSoft
+                        }
+                        Rectangle { anchors.fill: parent; color: "black"; opacity: turned.lift * 0.35 }
+                    }
+                    C.Ribbon {
+                        objectName: "detailsRibbon"
+                        visible: screen.canContinue && screen.flip < 1
+                        page: screen.comic.page ?? 1
+                        x: parent.width * 0.84 - width / 2
+                        y: -16
+                        onClicked: screen.read()
+                    }
+                    Rectangle {   // keyboard focus
+                        anchors { fill: parent; margins: -4 }
+                        visible: front.activeFocus
+                        color: "transparent"
+                        radius: 6
+                        border { width: 2; color: C.Theme.accent2 }
+                    }
                 }
-                C.Label { anchors.centerIn: parent; visible: art.status === Image.Error; text: "No cover"; color: C.Theme.textSoft }
+                Column {
+                    id: controls
+                    anchors { top: front.bottom; horizontalCenter: parent.horizontalCenter }
+                    topPadding: 16
+                    spacing: 8
+                    C.AppButton {
+                        objectName: "flipButton"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: cover.hasBack
+                        implicitHeight: 38
+                        iconName: "flip"
+                        text: screen.flipped ? "Flip to front" : "Flip to back"
+                        onClicked: screen.turnOver()
+                    }
+                    C.Label { text: screen.canContinue ? "Click the book to open it, or the bookmark to continue" : "Click the book to open it"; color: C.Theme.textSoft; font.pixelSize: 13 }
+                }
             }
 
             Column {
@@ -89,7 +221,7 @@ FocusScope {
                         primary: true
                         enabled: !library.busy
                         text: library.busy ? "Opening…" : screen.comic.started ? "Continue reading" : "Start reading"
-                        onClicked: library.read(library.selectedId)
+                        onClicked: screen.read()
                     }
                     C.AppButton {
                         visible: screen.comic.started ?? false
@@ -104,7 +236,54 @@ FocusScope {
                         onClicked: library.setFavorite(library.selectedId, !screen.comic.favorite)
                     }
                 }
+                C.AppButton {
+                    objectName: "splitBooks"
+                    visible: (screen.comic.books ?? 0) > 1
+                    implicitHeight: 38
+                    iconName: "list"
+                    text: screen.comic.books + " books found. Separate them"
+                    onClicked: library.splitSelected()
+                }
+                C.AppButton {
+                    objectName: "reviewExtras"
+                    visible: check.count > 0
+                    implicitHeight: 38
+                    iconName: "search"
+                    text: check.count === 1 ? "1 page may not belong. Review it" : check.count + " pages may not belong. Review them"
+                    onClicked: extras.editAndReview(library.selectedId)
+                }
                 C.Label { visible: text !== ""; width: parent.width; text: screen.text("description"); wrapMode: Text.Wrap; lineHeight: 1.35 }
+                // Who made it.
+                Column {
+                    objectName: "credits"
+                    width: Math.min(parent.width, 480)
+                    spacing: 6
+                    Row {
+                        spacing: 4
+                        C.Label { text: "Credits"; color: C.Theme.textSoft; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                        C.IconButton { width: 32; height: 32; iconName: "edit"; hint: "Edit credits"; onClicked: creditsDialog.open() }
+                        C.IconButton { width: 32; height: 32; visible: !credits.busy; iconName: "search"; hint: "Scan the pages for credits again"; onClicked: credits.scanAgain() }
+                    }
+                    C.Label {
+                        visible: text !== ""
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        color: C.Theme.textSoft
+                        font.pixelSize: 14
+                        text: credits.busy && credits.items.length === 0 ? "Looking through the pages for credits…"
+                            : credits.items.length === 0 ? "No credits found. Use the pencil to add them." : ""
+                    }
+                    Repeater {
+                        model: credits.items
+                        Row {
+                            id: line
+                            required property var modelData
+                            width: parent.width
+                            C.Label { width: 130; text: line.modelData.role; color: C.Theme.textSoft; font.pixelSize: 14; elide: Text.ElideRight }
+                            C.Label { width: parent.width - 130; text: line.modelData.names; font.pixelSize: 14; wrapMode: Text.Wrap }
+                        }
+                    }
+                }
                 C.Toggle {
                     width: Math.min(parent.width, 420)
                     text: "Completed"

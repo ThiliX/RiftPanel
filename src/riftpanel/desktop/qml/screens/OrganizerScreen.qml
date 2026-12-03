@@ -23,6 +23,9 @@ Item {
         onConfirmed: importer.cancel()
     }
 
+    C.ExtrasDialog { id: extrasDialog; objectName: "extrasDialog"; session: importer.session }
+    Connections { target: extras; function onReady() { extrasDialog.open() } }
+
     Item {
         id: header
         x: 28; y: 16
@@ -57,6 +60,35 @@ Item {
         width: header.width
         spacing: 4
         C.Label { visible: text !== ""; width: parent.width; text: importer.error; color: "#FCA5A5"; wrapMode: Text.WordWrap }
+        C.Toggle {
+            objectName: "separateBooks"
+            visible: importer.books > 1
+            width: Math.min(parent.width, 420)
+            text: importer.books + " books found. Keep them separate"
+            checked: importer.separate
+            onToggled: importer.separate = checked
+        }
+        Row {
+            spacing: 12
+            C.AppButton {
+                objectName: "findExtras"
+                implicitHeight: 38
+                iconName: "search"
+                enabled: extras.state !== "scanning"
+                text: extras.state === "scanning" ? "Checking page " + extras.done + " of " + extras.total
+                    : extras.state === "done" && extras.count > 0 ? "Review " + extras.count + (extras.count === 1 ? " page" : " pages") + " that may not belong"
+                    : "Find ads and extra pages"
+                onClicked: extras.review()
+            }
+            C.Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== ""
+                color: C.Theme.textSoft
+                font.pixelSize: 14
+                text: extras.state === "failed" ? "The pages couldn't be checked."
+                    : extras.state === "done" && extras.count === 0 ? "No more extra pages found." : ""
+            }
+        }
         Repeater {
             model: importer.orderNotes.slice(0, 3)
             C.Label {
@@ -167,6 +199,13 @@ Item {
                     C.IconButton { width: parent.fit; iconName: "rotate"; hint: "Rotate (R)"; onClicked: screen.organizer.rotate(screen.organizer.selected) }
                     C.IconButton { width: parent.fit; iconName: "trash"; hint: "Leave this page out (Delete)"; enabled: screen.organizer.count > 1; onClicked: screen.organizer.remove(screen.organizer.selected) }
                     C.IconButton { width: parent.fit; iconName: "undo"; hint: "Undo (Ctrl+Z)"; enabled: screen.organizer.canUndo; onClicked: screen.organizer.undo() }
+                }
+                C.AppButton {
+                    objectName: "backCoverButton"
+                    width: parent.width
+                    iconName: screen.organizer.backIsSelected ? "check" : "flip"
+                    text: screen.organizer.backIsSelected ? "This is the back cover" : "Use as back cover"
+                    onClicked: screen.organizer.setBack(screen.organizer.selected)
                 }
                 C.AppButton {
                     width: parent.width

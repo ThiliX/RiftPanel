@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ...domain.books import join_location
 from ...domain.enums import SourceType
 from ...domain.exceptions import SourceUnavailableError, UnsafeArchiveError
 from ...domain.models import SkippedFile, SourceEntry
@@ -14,12 +15,13 @@ from .limits import SourceLimits, is_image_name, is_system_path
 class FolderPageSource:
     source_type = SourceType.FOLDER
 
-    def __init__(self, path: Path, limits: SourceLimits | None = None) -> None:
+    def __init__(self, path: Path, limits: SourceLimits | None = None, folder: str = "") -> None:
         self._root = path.resolve()
         self._limits = limits or SourceLimits()
         if not self._root.is_dir():
             raise SourceUnavailableError(f"The folder could not be found: {path}")
-        self.location = str(self._root)
+        self._folder = folder
+        self.location = join_location(str(self._root), folder)
         self.title = self._root.name or str(self._root)
 
     def list_entries(self) -> tuple[list[SourceEntry], list[SkippedFile]]:
@@ -59,6 +61,15 @@ class FolderPageSource:
         if len(data) > self._limits.max_file_bytes:
             raise SourceUnavailableError(f"Page file is too large: {locator}")
         return data
+
+    def read_info(self) -> bytes | None:
+        try:
+            path = (self._root / self._folder / "ComicInfo.xml").resolve()
+            if not path.is_relative_to(self._root) or path.stat().st_size > self._limits.max_info_bytes:
+                return None
+            return path.read_bytes()
+        except OSError:
+            return None
 
     def close(self) -> None:
         """Nothing is held open."""

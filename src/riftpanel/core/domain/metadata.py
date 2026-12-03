@@ -12,6 +12,12 @@ _VOLUME = re.compile(r"\b(?:v|vol\.?|volume)\s*(\d{1,4})\b", re.IGNORECASE)
 _ISSUE = re.compile(r"#\s*(\d{1,4}(?:\.\d+)?)|(?<!\d)(0\d{1,3})(?!\d)")
 
 
+def clean_name(name: str) -> str:
+    """Without underscores or notes in brackets."""
+    text = re.sub(r"\s+", " ", name.replace("_", " ")).strip()
+    return _BRACKETS.sub("", text).strip() or text
+
+
 def suggest_details(name: str) -> ComicDetails:
     title = re.sub(r"\s+", " ", name.replace("_", " ")).strip() or "Untitled comic"
     text = _BRACKETS.sub("", title)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0
+
+- A home page: the book you are reading on a big screen, your other books in a row below, and a way to all comics
+- A file or folder that holds several books is separated into them, each with its own progress; All comics shows the series once, under its first cover
+- Extra pages are looked for automatically, also by comparing the pictures themselves, and a comic's page offers them for review
+- The back of a book is a real back cover, one you choose (Use as back cover), or one made from the front; never just the last image
+- Find ads, scanner logos and repeated pages, review them, and leave them out of the book (Edit pages and details)
+- Credits: RiftPanel reads who made a comic from its ComicInfo.xml or its pages (on this PC, with Windows' own text reader), and you can correct them
+- Books open on the page you left and close again with their real pages
+- A bookmark ribbon on a started comic takes you back to your place; looking around from the cover no longer moves it
+- The book glides smoothly to the side when you turn to or from a cover
+- A comic's page shows a larger cover you can flip to see the back; click it to open at the cover
+- Books fly off the shelf, zoom in and swing open when you start reading, then fly back
+- A soft bloom and pulse when a comic opens or closes, instead of light rays
+- The background no longer follows the mouse
+
 ## 1.2.0
 
 - Recorded sounds for opening and closing a comic

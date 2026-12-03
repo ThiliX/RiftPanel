@@ -11,6 +11,7 @@ class SourceLimits:
     max_entries: int = 10_000
     max_file_bytes: int = 128 * 1024 * 1024
     max_total_bytes: int = 4 * 1024 * 1024 * 1024
+    max_info_bytes: int = 1_000_000
     max_compression_ratio: float = 200.0
 
 

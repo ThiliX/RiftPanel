@@ -32,7 +32,6 @@ DEFAULTS: dict[str, Any] = {
     "energy_enabled": True,
     "energy_intensity": 0.7,
     "energy_speed": 1.0,
-    "energy_parallax": True,
 }
 
 CHOICES: dict[str, set[str]] = {

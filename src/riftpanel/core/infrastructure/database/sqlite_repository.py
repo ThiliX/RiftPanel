@@ -6,6 +6,7 @@ import sqlite3
 from collections import defaultdict
 
 from ...domain.enums import ReadingDirection, SourceType
+from ...domain.exceptions import LibraryError
 from ...domain.library import Bookmark, Collection, ComicSummary, Progress
 from ...domain.models import Comic, ComicDetails, Page
 from .connection import Database
@@ -117,6 +118,53 @@ class SqliteComicRepository:
                 "UPDATE comics SET source_location = ?, source_type = ?, updated_at = ? WHERE id = ?",
                 (location, source_type, now, comic_id),
             )
+
+    def split(self, comic_id: int, books: list[Comic], now: str) -> list[int]:
+        old = self.get(comic_id)
+        progress = self.progress(comic_id)
+        ids: list[int] = []
+        at = min(progress.current_page, len(old.pages) - 1) if old and old.pages else 0
+        here = old.pages[at].locator if old and old.pages else ""
+        current = next((i for i, b in enumerate(books) if any(p.locator == here for p in b.pages)), 0)
+        with self._db.transaction() as tx:
+            for number, book in enumerate(books):
+                d = book.details
+                new_id = tx.execute(
+                    "INSERT INTO comics (title, series, issue_number, volume, description, source_type,"
+                    " source_location, favorite, order_confirmed, created_at, updated_at, reading_direction)"
+                    " SELECT ?, ?, ?, ?, ?, source_type, ?, favorite, order_confirmed, created_at, ?,"
+                    " reading_direction FROM comics WHERE id = ?",
+                    (d.title, d.series, d.issue_number, d.volume, d.description,
+                     book.source_location, now, comic_id),
+                ).lastrowid
+                ids.append(new_id)
+                rows = [(p, order) for order, p in enumerate(book.pages)] + [(p, None) for p in book.excluded]
+                tx.executemany(
+                    "UPDATE pages SET comic_id = ?, page_order = ? WHERE comic_id = ? AND source_locator = ?",
+                    [(new_id, order, comic_id, p.locator) for p, order in rows],
+                )
+                self._set_cover(tx, new_id, book)
+                tx.execute(
+                    "UPDATE bookmarks SET comic_id = ? WHERE page_id IN (SELECT id FROM pages WHERE comic_id = ?)",
+                    (new_id, new_id),
+                )
+                tx.execute(
+                    "INSERT INTO collection_comics (collection_id, comic_id)"
+                    " SELECT collection_id, ? FROM collection_comics WHERE comic_id = ?", (new_id, comic_id),
+                )
+                read = progress.completed or number < current
+                if progress.last_opened_at and (read or number == current):
+                    place = next((i for i, p in enumerate(book.pages) if p.locator == here), 0)
+                    tx.execute(
+                        "INSERT INTO reading_progress VALUES (?, ?, ?, ?, ?)",
+                        (new_id, place, progress.last_opened_at, read,
+                         (progress.completion_date or now) if read else None),
+                    )
+            left = tx.execute("SELECT COUNT(*) FROM pages WHERE comic_id = ?", (comic_id,)).fetchone()[0]
+            if left:  # would be deleted with the old comic
+                raise LibraryError("These books could not be separated.")
+            tx.execute("DELETE FROM comics WHERE id = ?", (comic_id,))
+        return ids
 
     def remove(self, comic_id: int) -> None:
         with self._db.transaction() as tx:

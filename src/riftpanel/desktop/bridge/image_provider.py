@@ -36,8 +36,9 @@ class PageImageProvider(QQuickImageProvider):
     def requestImage(self, image_id: str, size: QSize, requested: QSize) -> QImage:  # noqa: N802
         """Runs on Qt's image thread. An empty image makes QML show its error state."""
         try:
-            if image_id.startswith("cover/"):
-                return to_qimage(self._loader.cover(int(image_id.split("/")[1])))
+            if image_id.startswith(("cover/", "back/", "wide/")):
+                side, comic_id, *_ = image_id.split("/")
+                return to_qimage(self._loader.cover(int(comic_id), back=side == "back", wide=side == "wide"))
             kind, session, index, *extra = image_id.split("/")
             rotation = int(extra[0]) if extra else None
             if kind == "thumb":

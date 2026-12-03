@@ -8,8 +8,26 @@ Item {
     signal settingsRequested()
     signal archiveRequested()
     signal folderRequested()
+    signal homeRequested()
+    property int awayId: 0   // this comic is still flying back to the shelf
+    // Where a comic's cover is on screen, or nothing when it is out of view.
+    function cardFor(id) {
+        const item = grid.currentItem
+        if (!item || item.comicId !== id) return null
+        const at = item.mapToItem(null, 0, 0), top = grid.mapToItem(null, 0, 0).y
+        if (at.y < top - 12 || at.y + item.width * 0.5 > top + grid.height) return null
+        return { source: item.cover, rect: Qt.rect(at.x, at.y, item.width, item.width * 1.5) }
+    }
 
     onVisibleChanged: if (visible) grid.forceActiveFocus()
+    // A card is one comic, or a series to look into.
+    property int seriesAt: 0
+    function openCard(card, index) {
+        if (card.books > 1) { seriesAt = index; library.openSeries(card.comicId); grid.currentIndex = 0; appear.restart() }
+        else library.select(card.comicId)
+    }
+    function leaveSeries() { library.leaveSeries(); grid.currentIndex = Math.min(seriesAt, grid.count - 1); appear.restart() }
+    NumberAnimation { id: appear; target: grid; property: "opacity"; from: 0; to: 1; duration: C.Theme.still ? 0 : C.Theme.gentle }
 
     C.NameDialog { id: nameDialog; objectName: "nameDialog" }
     C.ConfirmDialog {
@@ -40,6 +58,7 @@ Item {
                 id: list
                 width: parent.width
                 spacing: 2
+                C.SideItem { objectName: "homeItem"; width: list.width; text: "Home"; onClicked: screen.homeRequested() }
                 Repeater {
                     model: [
                         { text: "All comics", value: "all" }, { text: "Recently added", value: "added" },
@@ -99,9 +118,17 @@ Item {
                 anchors { left: parent.left; right: imports.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 spacing: 4
                 clip: true
+                C.IconButton {
+                    id: seriesBack
+                    objectName: "seriesBack"
+                    visible: library.inSeries
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "back"; hint: "Back to all comics (Esc)"
+                    onClicked: screen.leaveSeries()
+                }
                 C.Label {
                     text: library.heading
-                    width: Math.min(implicitWidth, parent.width - (tools.visible ? tools.width + 8 : 0))
+                    width: Math.min(implicitWidth, parent.width - (tools.visible ? tools.width + 8 : 0) - (seriesBack.visible ? seriesBack.width + 8 : 0))
                     elide: Text.ElideRight
                     font.family: C.Theme.display
                     font.pixelSize: screen.width < 800 ? 20 : 26
@@ -109,7 +136,7 @@ Item {
                 }
                 Row {
                     id: tools
-                    visible: library.category === "collection"
+                    visible: library.category === "collection" && !library.inSeries
                     C.IconButton {
                         iconName: "edit"; hint: "Rename collection"
                         onClicked: {
@@ -168,7 +195,7 @@ Item {
                 onPicked: v => library.status = v
             }
             C.Select {
-                visible: library.category !== "added" && library.category !== "read"
+                visible: !library.inSeries && library.category !== "added" && library.category !== "read"
                 label: "Sort by"
                 current: library.sort
                 model: [{ text: "Title", value: "title" }, { text: "Recently added", value: "added" }, { text: "Recently opened", value: "opened" }, { text: "Progress", value: "progress" }]
@@ -180,7 +207,7 @@ Item {
             id: grid
             objectName: "comicGrid"
             anchors { left: parent.left; right: parent.right; top: filters.bottom; topMargin: 16; bottom: parent.bottom }
-            topMargin: 6
+            topMargin: 10
             clip: true
             focus: true
             activeFocusOnTab: true
@@ -201,7 +228,7 @@ Item {
                 function onModelAboutToBeReset() { grid.keptY = grid.contentY }
                 function onModelReset() {
                     grid.forceLayout()
-                    grid.contentY = Math.max(-6, Math.min(grid.keptY, grid.contentHeight - grid.height))
+                    grid.contentY = Math.max(-grid.topMargin, Math.min(grid.keptY, grid.contentHeight - grid.height))
                 }
             }
             delegate: C.ComicCard {
@@ -210,20 +237,22 @@ Item {
                 required property int comicId
                 width: grid.cardWidth
                 height: grid.cellHeight
+                opacity: comicId === screen.awayId ? 0 : 1
                 chosen: grid.activeFocus && grid.keyboard && GridView.isCurrentItem
                 Accessible.role: Accessible.ListItem
-                Accessible.name: title + (issue ? ", issue " + issue : "") + (favorite ? ", favorite" : "")
+                Accessible.name: title + (books > 1 ? ", series of " + books + " books" : issue ? ", issue " + issue : "") + (favorite ? ", favorite" : "")
                     + (completed ? ", completed" : fraction > 0 ? ", " + Math.round(fraction * 100) + " percent read" : "")
                 Accessible.focusable: true
-                Accessible.onPressAction: library.select(comicId)
-                TapHandler { onTapped: { grid.currentIndex = cell.index; grid.keyboard = false; library.select(cell.comicId) } }
+                Accessible.onPressAction: screen.openCard(cell, index)
+                TapHandler { onTapped: { grid.currentIndex = cell.index; grid.keyboard = false; screen.openCard(cell, cell.index) } }
             }
             Keys.onPressed: event => {
                 if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) keyboard = true
                 event.accepted = false
             }
-            Keys.onReturnPressed: if (currentItem) library.select(currentItem.comicId)
-            Keys.onEnterPressed: if (currentItem) library.select(currentItem.comicId)
+            Keys.onEscapePressed: event => { if (library.inSeries) screen.leaveSeries(); else screen.homeRequested() }
+            Keys.onReturnPressed: if (currentItem) screen.openCard(currentItem, currentIndex)
+            Keys.onEnterPressed: if (currentItem) screen.openCard(currentItem, currentIndex)
         }
         Column {
             readonly property bool filtered: library.search !== "" || library.status !== "any"

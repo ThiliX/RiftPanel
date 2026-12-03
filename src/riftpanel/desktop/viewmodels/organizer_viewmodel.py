@@ -79,6 +79,7 @@ class OrganizerViewModel(QObject):
         super().__init__(parent)
         self._model = PageListModel(self)
         self._selected = 0
+        self.back = self._original_back = ""  # locator the user chose as the back cover
         self.details = ComicDetails("")
         self._original_details = self.details
 
@@ -87,7 +88,8 @@ class OrganizerViewModel(QObject):
         assert self._model.arrangement is not None
         return self._model.arrangement
 
-    def load(self, comic: Comic) -> None:
+    def load(self, comic: Comic, back: str = "") -> None:
+        self.back = self._original_back = back
         self._model.beginResetModel()
         self._model.arrangement = PageArrangement.of(comic)
         self._model.endResetModel()
@@ -143,7 +145,7 @@ class OrganizerViewModel(QObject):
 
     @Slot(result=bool)
     def hasEdits(self) -> bool:  # noqa: N802
-        return self.details != self._original_details or self._query("is_changed", False)
+        return (self.details, self.back) != (self._original_details, self._original_back) or self._query("is_changed", False)
 
     # -- actions --------------------------------------------------------------
     @Slot(int, int)
@@ -174,6 +176,13 @@ class OrganizerViewModel(QObject):
         self._selected = max(0, min(self._selected, self._model.rowCount() - 1))
         self._announce()
 
+    @property
+    def model_arrangement(self) -> PageArrangement | None:
+        return self._model.arrangement
+
+    def remove_sources(self, sources: set[int]) -> None:
+        self._replace_all(lambda: self.arrangement.remove_sources(sources))
+
     @Slot(int)
     def rotate(self, position: int) -> None:
         if self.arrangement.rotate(position):
@@ -185,6 +194,21 @@ class OrganizerViewModel(QObject):
         if self.arrangement.set_cover(position):
             self._model.refresh()
             self._announce()
+
+    @Slot(int)
+    def setBack(self, position: int) -> None:  # noqa: N802
+        """Choose a back cover, or choose it again to leave the choice to RiftPanel."""
+        if 0 <= position < self._model.rowCount():
+            locator = self.arrangement.page(position).locator
+            self.back = "" if self.back == locator else locator
+            self._announce()
+
+    backIsSelected = Property(
+        bool,
+        lambda self: bool(self.back) and self._item() is not None
+        and self.arrangement.page(self._selected).locator == self.back,
+        notify=selectedChanged,
+    )
 
     @Slot()
     def resetOrder(self) -> None:  # noqa: N802
