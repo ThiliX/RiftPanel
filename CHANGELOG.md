@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 (unreleased)
+
+- RiftPanel is now under GPL-3.0, with license notices for bundled software and the page-turn sound
+- OpenSSL, which RiftPanel never used, is no longer included
+
 ## 1.1.0 (unreleased)
 
 - New look: original reality-energy background with woven strands, particles and ripples
