@@ -1,64 +1,77 @@
 import QtQuick
 import "../components"
 
+// Shown while the library is empty.
 Item {
     id: home
     signal settingsRequested()
     signal archiveRequested()
     signal folderRequested()
-    readonly property bool wide: width > 900
 
-    Image {
-        visible: home.wide
-        source: iconPath + "rift_art.svg"
-        anchors.verticalCenter: parent.verticalCenter
-        x: home.width * 0.54
-        height: Math.min(home.height * 0.86, home.width * 0.48)
-        width: height * 560 / 640
-        sourceSize: Qt.size(1120, 1280)
-        mipmap: true
-        fillMode: Image.PreserveAspectFit
+    // A soft dark pool keeps the words clear of the energy behind them.
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(parent.width, 820); height: parent.height
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#00080B17" }
+            GradientStop { position: 0.5; color: "#B3080B17" }
+            GradientStop { position: 1; color: "#00080B17" }
+        }
     }
-
     Column {
-        x: home.wide ? home.width * 0.09 : 32
-        anchors.verticalCenter: parent.verticalCenter
-        width: home.wide ? home.width * 0.42 : home.width - 64
-        spacing: 20
+        id: content
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 64, 680)
+        spacing: home.height < 600 ? 12 : 18
+        opacity: Theme.still ? 1 : 0
+        NumberAnimation on opacity { running: !Theme.still; to: 1; duration: 1400; easing.type: Easing.InOutQuad }
 
-        Row {
-            spacing: 14
-            Image { source: iconPath + "riftpanel.svg"; sourceSize: Qt.size(44, 44) }
-            Label {
-                text: "RiftPanel"
-                font.family: Theme.display
-                font.pixelSize: 26
-                anchors.verticalCenter: parent.verticalCenter
-            }
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            source: iconPath + "riftpanel.svg"
+            sourceSize: Qt.size(96, 96)
+            width: home.height < 600 ? 56 : 88; height: width
         }
         Label {
             width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: "RiftPanel"
+            font.family: Theme.display
+            font.pixelSize: Math.max(40, Math.min(72, home.width * 0.055))
+        }
+        Label {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
             text: "Stories Beyond Reality."
             font.family: Theme.display
-            font.pixelSize: Math.max(34, Math.min(60, home.width * 0.045))
+            font.pixelSize: Math.max(20, Math.min(28, home.width * 0.024))
+            color: Theme.accent2
             wrapMode: Text.WordWrap
         }
         Label {
-            width: Math.min(parent.width, 440)
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 460)
+            horizontalAlignment: Text.AlignHCenter
             text: "Build your comic library and turn pages like the real thing. Start with a folder of images, or a CBZ or ZIP file."
-            color: Theme.textSoft
-            font.pixelSize: 17
+            font.pixelSize: 16
             lineHeight: 1.35
             wrapMode: Text.WordWrap
         }
-        Flow {
-            width: parent.width
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
             topPadding: 8
             AppButton { primary: true; iconName: "archive"; text: "Import CBZ or ZIP"; onClicked: home.archiveRequested() }
             AppButton { iconName: "folder"; text: "Import folder"; onClicked: home.folderRequested() }
         }
-        Label { text: "You can also drop a comic onto this window."; color: Theme.textSoft; font.pixelSize: 13 }
+        Label {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: "You can also drop a comic onto this window."
+            color: Theme.textSoft
+            font.pixelSize: 13
+        }
     }
     IconButton {
         anchors { right: parent.right; top: parent.top; margins: 16 }

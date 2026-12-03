@@ -56,4 +56,8 @@ class SettingsViewModel(QObject):
     soundBookmark = _setting("sound_bookmark", bool, changed)
     coverSize = _setting("cover_size", str, changed)
     reduceMotion = _setting("reduce_motion", bool, changed)
+    energyEnabled = _setting("energy_enabled", bool, changed)
+    energyIntensity = _setting("energy_intensity", float, changed)
+    energySpeed = _setting("energy_speed", float, changed)
+    energyParallax = _setting("energy_parallax", bool, changed)
     cacheMb = _setting("cache_mb", int, changed)

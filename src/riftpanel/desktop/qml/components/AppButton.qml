@@ -18,8 +18,9 @@ T.Button {
         color: control.primary ? (control.hovered ? Theme.accent : Theme.accentStrong)
                                : (control.hovered ? Theme.surfaceHover : Theme.surface)
         border.width: control.visualFocus ? 2 : 1
-        border.color: control.visualFocus ? Theme.accent2 : (control.primary ? "transparent" : Theme.border)
+        border.color: control.visualFocus || control.hovered ? Theme.accent2 : (control.primary ? "transparent" : Theme.border)
         opacity: control.down ? 0.8 : 1
+        Behavior on border.color { ColorAnimation { duration: Theme.quick } }
         Behavior on color { ColorAnimation { duration: Theme.quick } }
     }
     contentItem: Item {

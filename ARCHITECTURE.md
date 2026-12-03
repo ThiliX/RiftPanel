@@ -56,9 +56,13 @@ The chosen cover is for the library picture; it does not move the page.
 
 Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or duplicate entries, suspicious compression, and anything over its limits for file count, file size or total size. Reads are capped too, because stated sizes can lie. Only real JPG, PNG and WEBP data is decoded, up to 120 million pixels.
 
+## Reality-energy background
+
+`RealityEnergyBackground.qml` draws one shader (`reality_energy.frag`) behind all screens. Each screen only sets how strong it is and how far it reaches in. It updates 30 times a second, and stops while a page turns, when the window is inactive or minimized, when it is switched off, and with reduced motion. Without a graphics card a plain gradient is used. All shapes are computed, so there are no image assets. Colors live in `Theme.qml`; green is kept for small marks on selected things.
+
 ## Windows package
 
-`packaging/build.py` runs PyInstaller, leaves out unused Qt parts, and makes a ZIP and an MSI. `make_msi.py` writes the MSI with Python's own `msilib`, which Python 3.13 removed. The upgrade code in it must never change. Upgrades copy every file (`REINSTALLMODE=amus`) because Windows would otherwise skip unchanged files and then delete them with the old version.
+`packaging/build.py` runs PyInstaller, leaves out unused Qt parts, and makes a ZIP and an MSI. `make_msi.py` (with `msi_screens.py`) writes the MSI with Python's own `msilib`, which Python 3.13 removed. The upgrade code in it must never change. Upgrades copy every file (`REINSTALLMODE=amus`) because Windows would otherwise skip unchanged files and then delete them with the old version.
 
 ## Known limits
 
@@ -68,4 +72,5 @@ Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or dupli
 - Zooming by touchscreen pinch is not supported.
 - The installer is not digitally signed.
 - The app has not been tested with a real screen reader.
+- The background was measured on one PC only, not on slower graphics cards.
 - Windows 10 has not been tested.

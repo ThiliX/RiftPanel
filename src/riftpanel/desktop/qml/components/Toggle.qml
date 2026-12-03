@@ -19,7 +19,7 @@ T.Switch {
             x: control.checked ? 21 : 3
             anchors.verticalCenter: parent.verticalCenter
             width: 18; height: 18; radius: 9
-            color: Theme.text
+            color: control.checked ? Theme.spark : Theme.text
             Behavior on x { NumberAnimation { duration: Theme.quick } }
         }
     }

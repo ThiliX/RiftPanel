@@ -8,7 +8,7 @@ Basic.Drawer {
     height: parent ? parent.height : 600
     onAboutToShow: maintenance.measure()
     background: Rectangle {
-        color: Theme.panel
+        color: "#F2111930"
         Rectangle { width: 1; height: parent.height; color: Theme.border }
     }
     Basic.Overlay.modal: Rectangle { color: "#66000000" }
@@ -132,6 +132,36 @@ Basic.Drawer {
                 options: [{ text: "Small", value: "small" }, { text: "Medium", value: "medium" }, { text: "Large", value: "large" }]
                 value: appSettings.coverSize
                 onPicked: v => appSettings.coverSize = v
+            }
+            Toggle {
+                width: parent.width
+                text: "Reality energy background"
+                checked: appSettings.energyEnabled
+                onToggled: appSettings.energyEnabled = checked
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Energy brightness"
+                enabled: appSettings.energyEnabled
+                from: 0.1
+                value: appSettings.energyIntensity
+                onMoved: v => appSettings.energyIntensity = v
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Energy speed"
+                enabled: appSettings.energyEnabled && !appSettings.reduceMotion
+                to: 2
+                value: appSettings.energySpeed
+                valueText: appSettings.energySpeed < 0.05 ? "Still" : Math.round(appSettings.energySpeed * 100) + "%"
+                onMoved: v => appSettings.energySpeed = v < 0.05 ? 0 : v
+            }
+            Toggle {
+                width: parent.width
+                text: "Background follows the mouse"
+                enabled: appSettings.energyEnabled && !appSettings.reduceMotion
+                checked: appSettings.energyParallax
+                onToggled: appSettings.energyParallax = checked
             }
             Toggle {
                 width: parent.width

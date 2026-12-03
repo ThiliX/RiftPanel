@@ -9,7 +9,7 @@ Basic.Drawer {
     width: Math.min(360, parent ? parent.width : 360)
     height: parent ? parent.height : 600
     background: Rectangle {
-        color: Theme.panel
+        color: "#F2111930"
         Rectangle { width: 1; height: parent.height; color: Theme.border }
     }
     Basic.Overlay.modal: Rectangle { color: "#66000000" }
