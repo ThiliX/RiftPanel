@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Recorded sounds for opening and closing a comic
+
 ## 1.1.1 (unreleased)
 
 - RiftPanel is now under GPL-3.0, with license notices for bundled software and the page-turn sound
