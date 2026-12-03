@@ -6,7 +6,7 @@
 
 RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
 
-> **Status:** version 1.1.1. See the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md).
+> **Status:** version 1.2.0. See the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md).
 
 ## What works today
 
@@ -97,8 +97,12 @@ Keep `core/` free of Qt, keep logic out of QML, add tests for behaviour changes,
 
 ## Credits
 
-Page-turn sounds are edited from ["Book Page Turn"](https://pixabay.com/sound-effects/book-page-turn-104314/) by Kodack (Freesound), under the Pixabay Content License.
+These sounds are edited recordings under the Pixabay Content License:
+
+- Page turns: ["Book Page Turn"](https://pixabay.com/sound-effects/book-page-turn-104314/) by Kodack (Freesound)
+- Opening a comic: ["Flipping book pages #2"](https://pixabay.com/sound-effects/flipping-book-pages-2-53725/) by SoundsForHim (Freesound)
+- Closing a comic: ["One page book flip"](https://pixabay.com/sound-effects/one-page-book-flip-101928/) by Zyanya (Freesound)
 
 ## License
 
-Copyright (C) 2026 ThiliX. RiftPanel is free software under the [GNU General Public License, version 3](LICENSE), with no warranty. The page-turn sounds and bundled software keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
+Copyright (C) 2026 ThiliX. RiftPanel is free software under the [GNU General Public License, version 3](LICENSE), with no warranty. The recorded sounds and bundled software keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).

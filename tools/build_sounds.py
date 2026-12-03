@@ -1,4 +1,4 @@
-"""Synthesise the open, close and bookmark sounds (page turns are recordings)."""
+"""Synthesise the bookmark sound (the others are recordings)."""
 
 import math
 import random
@@ -71,7 +71,5 @@ def at(seconds):
     return int(seconds * RATE)
 
 
-save("book_open.wav", mix((0, [v * 2 for v in thump(3)]), (at(0.05), swish(0.6, 11, 10))), 0.6)
-save("book_close.wav", mix((0, swish(0.28, 5, 6)), (at(0.22), [v * 7 for v in thump(9, 0.3)])), 0.75)
 save("bookmark.wav", mix((0, swish(0.12, 13, 3)), (at(0.07), [v * 3 for v in thump(17, 0.1)])), 0.5)
 print("sounds written to", OUT)

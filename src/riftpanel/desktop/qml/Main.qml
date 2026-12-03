@@ -55,8 +55,8 @@ ApplicationWindow {
         objectName: "energy"
         anchors.fill: parent
         // Calm where you work, strongest on the welcome screen.
-        strength: ({ home: 1, library: 0.5, details: 0.55, "import": 0.34, reader: 0.4 })[window.currentScreen]
-        spread: ({ home: 1, library: 0.1, details: 0.25, "import": 0, reader: 0.1 })[window.currentScreen]
+        strength: ({ home: 1, library: 0.4, details: 0.42, "import": 0.4, reader: 0.55 })[window.currentScreen]
+        spread: ({ home: 1, library: 0.0, details: 0.0, "import": 0, reader: 0.3 })[window.currentScreen]
         paused: readerScreen.turning
     }
     HoverHandler {
@@ -124,7 +124,7 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.margins: 12
             visible: drop.containsDrag
-            color: "#CC080B17"
+            color: "#CC060716"
             radius: 12
             border { width: 2; color: C.Theme.accent }
             C.Label { anchors.centerIn: parent; text: "Drop to import"; font.family: C.Theme.display; font.pixelSize: 30 }

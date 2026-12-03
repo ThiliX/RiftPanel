@@ -14,6 +14,8 @@ that folder is inside `_internal`.
 | PyInstaller 6.22.3 start-up program | Packaging | GPL-2.0 or later, with an exception that allows any app to use it |
 | Microsoft Visual C++ runtime | Running the app | Microsoft redistributable terms |
 | "Book Page Turn" | Page-turn sounds | Pixabay Content License |
+| "Flipping book pages #2" | Opening sound | Pixabay Content License |
+| "One page book flip" | Closing sound | Pixabay Content License |
 
 ## Source code
 
@@ -25,13 +27,17 @@ that folder is inside `_internal`.
 
 Qt is included as separate DLL files, unmodified, so you can replace them with your own build.
 
-## Sound
+## Sounds
 
-The page-turn sounds are edited from "Book Page Turn" by Kodack (Freesound),
-https://pixabay.com/sound-effects/book-page-turn-104314/
+These sounds are edited:
+
+- Page turns: "Book Page Turn" by Kodack (Freesound), https://pixabay.com/sound-effects/book-page-turn-104314/
+- Opening: "Flipping book pages #2" by SoundsForHim (Freesound), https://pixabay.com/sound-effects/flipping-book-pages-2-53725/
+- Closing: "One page book flip" by Zyanya (Freesound), https://pixabay.com/sound-effects/one-page-book-flip-101928/
+
 They are not covered by the GPL. Use them under the Pixabay Content License,
 https://pixabay.com/service/license-summary/
-That license does not allow sharing or selling the sound by itself, mostly unchanged.
+That license does not allow sharing or selling a sound by itself, mostly unchanged.
 
 ## Name and logo
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Recorded sounds for opening and closing a comic
+- New look: purple-blue reality tendrils over a slow galaxy, new colors, and glowing buttons and progress bars
+
 ## 1.1.1 (unreleased)
 
 - RiftPanel is now under GPL-3.0, with license notices for bundled software and the page-turn sound

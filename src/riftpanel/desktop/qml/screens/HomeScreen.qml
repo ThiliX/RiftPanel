@@ -14,9 +14,9 @@ Item {
         width: Math.min(parent.width, 820); height: parent.height
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#00080B17" }
-            GradientStop { position: 0.5; color: "#B3080B17" }
-            GradientStop { position: 1; color: "#00080B17" }
+            GradientStop { position: 0; color: "#00060716" }
+            GradientStop { position: 0.5; color: "#66060716" }
+            GradientStop { position: 1; color: "#00060716" }
         }
     }
     Column {
