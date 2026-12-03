@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "riftpanel"
-version = "1.0.0"
+version = "1.1.0"
 description = "RiftPanel - an immersive digital comic book reader. Stories Beyond Reality."
 readme = "README.md"
 requires-python = ">=3.11"

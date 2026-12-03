@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- New look: original reality-energy background with woven strands, particles and ripples
+- Settings for energy brightness, speed, mouse movement, and turning the background off
+- New centered welcome screen, screen fades, and softer dialog opening
+- Energy light around hovered and selected covers
+
+## 1.0.1 (unreleased)
+
+- Installer screens for start, progress, finished, already installed, stopped and failed
+
 ## 1.0.0 (unreleased)
 
 - Windows installer and portable ZIP

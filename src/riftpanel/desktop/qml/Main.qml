@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import "screens"
 import "components" as C
+import "effects"
 
 ApplicationWindow {
     id: window
@@ -38,46 +39,80 @@ ApplicationWindow {
         sounds.play("book_close")
         reader.close()
     }
-    onCurrentScreenChanged: if (currentScreen === "reader") { readerScreen.forceActiveFocus(); readerScreen.wake() }
+    onCurrentScreenChanged: {
+        if (currentScreen === "reader") {
+            readerScreen.forceActiveFocus()
+            readerScreen.wake()
+            energy.rippleFrom(width / 2, height / 2)
+        }
+        if (currentScreen === "details")   // a pulse from the chosen comic
+            energy.rippleFrom((energy.pointer.x + 1) / 2 * width, (energy.pointer.y + 1) / 2 * height)
+        arrive.restart()
+    }
+
+    RealityEnergyBackground {
+        id: energy
+        objectName: "energy"
+        anchors.fill: parent
+        // Calm where you work, strongest on the welcome screen.
+        strength: ({ home: 1, library: 0.5, details: 0.55, "import": 0.34, reader: 0.4 })[window.currentScreen]
+        spread: ({ home: 1, library: 0.1, details: 0.25, "import": 0, reader: 0.1 })[window.currentScreen]
+        paused: readerScreen.turning
+    }
+    HoverHandler {
+        enabled: appSettings.energyEnabled && appSettings.energyParallax && window.currentScreen !== "reader"
+        onPointChanged: energy.pointer = Qt.point(2 * point.position.x / window.width - 1, 2 * point.position.y / window.height - 1)
+    }
+
+    Item {
+        id: screens
+        anchors.fill: parent
+        ParallelAnimation {
+            id: arrive
+            NumberAnimation { target: screens; property: "opacity"; from: 0; to: 1; duration: C.Theme.gentle }
+            NumberAnimation { target: screens; property: "scale"; from: window.currentScreen === "reader" ? 1 : 0.985; to: 1; duration: C.Theme.gentle; easing.type: Easing.OutCubic }
+        }
 
     Connections {
         target: reader
         function onComicChanged() { if (reader.isOpen) sounds.play("book_open") }
     }
 
-    HomeScreen {
-        anchors.fill: parent
-        visible: window.currentScreen === "home"
-        onSettingsRequested: settingsPanel.open()
-        onArchiveRequested: fileDialog.open()
-        onFolderRequested: folderDialog.open()
-    }
-    LibraryScreen {
-        objectName: "libraryScreen"
-        anchors.fill: parent
-        visible: window.currentScreen === "library"
-        onSettingsRequested: settingsPanel.open()
-        onArchiveRequested: fileDialog.open()
-        onFolderRequested: folderDialog.open()
-    }
-    DetailsScreen {
-        objectName: "detailsScreen"
-        anchors.fill: parent
-        visible: window.currentScreen === "details"
-    }
-    ImportScreen {
-        anchors.fill: parent
-        visible: window.currentScreen === "import"
-    }
-    ReaderScreen {
-        id: readerScreen
-        objectName: "readerScreen"
-        anchors.fill: parent
-        visible: window.currentScreen === "reader"
-        isFullScreen: window.visibility === Window.FullScreen
-        onSettingsRequested: settingsPanel.open()
-        onFullScreenRequested: window.toggleFullScreen()
-        onCloseRequested: window.closeComic()
+        HomeScreen {
+            anchors.fill: parent
+            visible: window.currentScreen === "home"
+            onSettingsRequested: settingsPanel.open()
+            onArchiveRequested: fileDialog.open()
+            onFolderRequested: folderDialog.open()
+        }
+        LibraryScreen {
+            objectName: "libraryScreen"
+            anchors.fill: parent
+            visible: window.currentScreen === "library"
+            onSettingsRequested: settingsPanel.open()
+            onArchiveRequested: fileDialog.open()
+            onFolderRequested: folderDialog.open()
+        }
+        DetailsScreen {
+            objectName: "detailsScreen"
+            anchors.fill: parent
+            visible: window.currentScreen === "details"
+        }
+        ImportScreen {
+            anchors.fill: parent
+            visible: window.currentScreen === "import"
+        }
+        ReaderScreen {
+            id: readerScreen
+            objectName: "readerScreen"
+            anchors.fill: parent
+            visible: window.currentScreen === "reader"
+            isFullScreen: window.visibility === Window.FullScreen
+            onSettingsRequested: settingsPanel.open()
+            onFullScreenRequested: window.toggleFullScreen()
+            onCloseRequested: window.closeComic()
+        }
+
     }
 
     DropArea {
@@ -89,7 +124,7 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.margins: 12
             visible: drop.containsDrag
-            color: "#CC0B1020"
+            color: "#CC080B17"
             radius: 12
             border { width: 2; color: C.Theme.accent }
             C.Label { anchors.centerIn: parent; text: "Drop to import"; font.family: C.Theme.display; font.pixelSize: 30 }

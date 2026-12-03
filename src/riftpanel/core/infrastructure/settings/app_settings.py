@@ -29,6 +29,10 @@ DEFAULTS: dict[str, Any] = {
     "cover_size": "medium",
     "reduce_motion": False,
     "cache_mb": 320,
+    "energy_enabled": True,
+    "energy_intensity": 0.7,
+    "energy_speed": 1.0,
+    "energy_parallax": True,
 }
 
 CHOICES: dict[str, set[str]] = {
@@ -43,6 +47,8 @@ RANGES: dict[str, tuple[float, float]] = {
     "curl_amount": (0.1, 1.0),
     "shadow_strength": (0.0, 1.0),
     "sound_volume": (0.0, 1.0),
+    "energy_intensity": (0.1, 1.0),
+    "energy_speed": (0.0, 2.0),
     "cache_mb": (128, 1024),
 }
 

@@ -563,3 +563,27 @@ def test_page_turn_sounds_vary(ui):
         ui.app.sounds.play("page_turn")
         assert sounds[-1] is not last
         last = sounds[-1]
+
+
+# -- energy background ------------------------------------------------------------------
+def test_energy_follows_the_screen_and_settings(ui, comic_folder):
+    energy = ui.window.findChild(QObject, "energy")
+    assert not energy.property("shown")  # no graphics card here: plain backdrop, nothing moving
+    assert not energy.property("moving")
+    strength = energy.property("strength")
+    ui.read(comic_folder)
+    wait(800)
+    assert energy.property("strength") < strength
+    ui.app.settings.set_value("energy_enabled", False)
+    ui.app.settings.set_value("energy_intensity", 9)
+    ui.app.settings.set_value("energy_speed", -1)
+    assert ui.app.settings.value("energy_intensity") == 1.0
+    assert ui.app.settings.value("energy_speed") == 0.0
+
+
+def test_screens_end_fully_visible(ui, comic_folder):
+    add(ui, comic_folder)
+    ui.app.library.select(0)
+    wait(500)
+    screens = ui.window.findChild(QObject, "libraryScreen").parentItem()
+    assert screens.property("opacity") == 1 and screens.property("scale") == 1

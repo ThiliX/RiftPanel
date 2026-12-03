@@ -10,3 +10,4 @@
   - [x] Saved progress and completion (built early)
   - [x] Spread calculation, one/two-page modes, right to left, full screen (built early)
 - [x] **6. Polish and release**: performance, accessibility, Windows installer, clean-PC check
+- [x] **7. Reality-energy theme**: moving background, new colors and interactions

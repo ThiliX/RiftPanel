@@ -24,7 +24,7 @@ Item {
         id: side
         width: screen.width < 900 ? 190 : 230
         height: parent.height
-        color: "#0D1424"
+        color: C.Theme.glass
         Row {
             x: 18; y: 20
             spacing: 10

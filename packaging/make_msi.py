@@ -10,6 +10,8 @@ with warnings.catch_warnings():
     import msilib
     from msilib import schema, sequence
 
+    from msi_screens import add_screens
+
 # Identifies RiftPanel across versions. Never change it, or upgrades stop working.
 UPGRADE_CODE = "{7C1B0D6E-52E0-4E0B-9A55-7D3D8C2F6B41}"
 NO_ELEVATION = 8  # summary flag: never ask for administrator rights
@@ -22,14 +24,12 @@ def build_msi(app: Path, output: Path, version: str, icon: Path) -> None:
         str(output), schema, "RiftPanel", msilib.gen_uuid(), version, "RiftPanel"
     )
     msilib.add_tables(db, sequence)
-    # This installer only shows a progress window, so the dialog steps are not used.
-    for table, unused in (
-        ("InstallUISequence", ("PrepareDlg", "WhichUsersDlg", "SelectFeaturesDlg", "MaintenanceTypeDlg", "ProgressDlg")),
-    ):
-        for action in unused:
-            view = db.OpenView(f"DELETE FROM `{table}` WHERE `Action` = '{action}'")
-            view.Execute(None)
-            view.Close()
+    # The stock sequence names screens this installer does not have.
+    for action in ("PrepareDlg", "WhichUsersDlg", "SelectFeaturesDlg", "MaintenanceTypeDlg", "ProgressDlg"):
+        view = db.OpenView(f"DELETE FROM `InstallUISequence` WHERE `Action` = '{action}'")
+        view.Execute(None)
+        view.Close()
+    add_screens(db)
 
     msilib.add_data(db, "Property", [
         ("UpgradeCode", UPGRADE_CODE),

@@ -11,10 +11,10 @@ T.Button {
     Keys.onReturnPressed: clicked()
     background: Rectangle {
         radius: Theme.radius
-        color: control.active ? Theme.surface : (control.hovered ? "#141F36" : "transparent")
+        color: control.active ? Theme.surface : (control.hovered ? "#1AFFFFFF" : "transparent")
         border.width: control.visualFocus ? 2 : 0
         border.color: Theme.accent2
-        Rectangle { visible: control.active; width: 3; height: 18; radius: 2; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { visible: control.active; width: 3; height: 18; radius: 2; color: Theme.spark; anchors.verticalCenter: parent.verticalCenter }
     }
     contentItem: Item {
         Label {

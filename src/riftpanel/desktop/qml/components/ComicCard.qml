@@ -13,6 +13,20 @@ Item {
     property bool hovered: hover.hovered
     HoverHandler { id: hover }
 
+    // Soft energy around the cover, only while it is hovered or chosen.
+    Repeater {
+        model: 5
+        Rectangle {
+            required property int index
+            anchors { fill: frame; margins: -2 - index * 3 }
+            radius: 8 + index * 3
+            color: "transparent"
+            border { width: 3; color: card.chosen ? Theme.accent2 : Theme.accent }
+            opacity: card.hovered || card.chosen ? 0.34 - index * 0.06 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Theme.quick } }
+        }
+    }
     Rectangle {
         id: frame
         width: parent.width
@@ -52,7 +66,7 @@ Item {
             visible: card.favorite
             anchors { left: parent.left; top: parent.top; margins: 8 }
             width: 28; height: 28; radius: 14
-            color: "#CC0B1020"
+            color: "#CC080B17"
             Image { anchors.centerIn: parent; source: iconPath + "heart_full.svg"; sourceSize: Qt.size(18, 18) }
         }
         Rectangle {
@@ -60,13 +74,14 @@ Item {
             anchors { right: parent.right; top: parent.top; margins: 8 }
             width: 28; height: 28; radius: 14
             color: Theme.accentStrong
+            border { width: 1; color: Theme.spark }
             Image { anchors.centerIn: parent; source: iconPath + "check.svg"; sourceSize: Qt.size(18, 18) }
         }
         Rectangle {
             visible: card.fraction > 0 && !card.completed
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
             height: 5; radius: 3
-            color: "#CC0B1020"
+            color: "#CC080B17"
             Rectangle { width: parent.width * card.fraction; height: 5; radius: 3; color: Theme.accent }
         }
     }

@@ -91,7 +91,7 @@ Item {
         anchors { right: header.right; top: pages.top; bottom: pages.bottom }
         width: screen.panelWidth
         radius: 12
-        color: C.Theme.panel
+        color: C.Theme.glass
 
         C.Choice {
             id: tabs
