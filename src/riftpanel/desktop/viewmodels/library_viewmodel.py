@@ -23,6 +23,7 @@ from PySide6.QtCore import (
 
 from ...core.application.ports.page_source import PageSource
 from ...core.application.services.library_service import LibraryService
+from ...core.domain.enums import ReadingDirection
 from ...core.domain.exceptions import LibraryError, RiftPanelError
 from ...core.domain.library import Category, ComicSummary, SortBy, Status, browse
 from ...core.domain.models import Comic
@@ -211,6 +212,7 @@ class LibraryViewModel(QObject):
             "started": p.last_opened_at is not None, "page": p.current_page + 1,
             "opened": friendly_date(p.last_opened_at), "added": friendly_date(summary.created_at),
             "location": summary.source_location,
+            "direction": comic.reading_direction.value if comic.reading_direction else "",
         }
 
     model = Property(QObject, lambda self: self._model, constant=True)
@@ -259,6 +261,15 @@ class LibraryViewModel(QObject):
     @Slot(bool)
     def setCompleted(self, completed: bool) -> None:  # noqa: N802
         self._try(lambda: self._service.set_completed(self._selected_id, completed))
+        self.refresh()
+
+    @Slot(int, str)
+    def setDirection(self, comic_id: int, direction: str) -> None:  # noqa: N802
+        """"ltr", "rtl", or "" to follow the app's default."""
+        chosen = ReadingDirection(direction) if direction else None
+        if self._try(lambda: self._service.set_reading_direction(comic_id, chosen)):
+            if comic_id == self._reader.property("comicId"):
+                self._reader.set_direction(chosen)
         self.refresh()
 
     @Slot()

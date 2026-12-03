@@ -404,3 +404,113 @@ def test_damaged_library_still_starts(qt, tmp_path):
     ui.window = None
     ui.app.shutdown()
     assert (tmp_path / "library.db").read_bytes() == b"broken" * 500
+
+
+# -- zoom, bookmarks, direction ------------------------------------------------------
+def test_zoom_and_pan(ui, comic_folder):
+    ui.read(comic_folder)
+    ui.turn(1)
+    width, height = ui.window.width(), ui.window.height()
+    for _ in range(4):
+        ui.key(Qt.Key.Key_Plus)
+    assert ui.book.property("zoom") == pytest.approx(1.25**4)
+    assert ui.book.property("panY") == 0  # keys zoom around the middle
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(ui.window, left, none, QPoint(width // 2, height // 2))
+    QTest.mouseMove(ui.window, QPoint(width // 2 + 10, height // 2 + 60))
+    QTest.mouseRelease(ui.window, left, none, QPoint(width // 2 + 10, height // 2 + 60))
+    wait(200)
+    assert ui.book.property("panY") == 60 and ui.label == "2–3 / 5"  # panned, not turned
+    for _ in range(30):
+        ui.window.findChild(QObject, "bookView").metaObject().invokeMethod(
+            ui.book, "panTo", Q_ARG("QVariant", 99999), Q_ARG("QVariant", 99999))
+    assert ui.book.property("panY") == ui.book.property("spareY")  # cannot leave the window
+    ui.key(Qt.Key.Key_Right)
+    assert ui.label == "4–5 / 5" and ui.book.property("zoomed")
+    assert ui.book.property("panY") == ui.book.property("spareY")  # starts at the top
+    ui.key(Qt.Key.Key_0)
+    assert ui.book.property("zoom") == 1 and ui.book.property("panY") == 0
+
+
+def test_wheel_zoom_keeps_the_point_under_the_mouse(ui, comic_folder):
+    ui.read(comic_folder)
+    ui.turn(1)
+    call = lambda z, x, y: QMetaObject.invokeMethod(
+        ui.book, "zoomTo", Q_ARG("QVariant", z), Q_ARG("QVariant", x), Q_ARG("QVariant", y))
+    call(3, 640, 400)
+    call(4, 700, 300)
+    middle = ui.book.property("width") / 2
+    assert (700 - middle) - (700 - middle) * 4 / 3 == pytest.approx(ui.book.property("panX"))
+    call(99, 0, 0)
+    assert ui.book.property("zoom") == 5
+    call(0.1, 0, 0)
+    assert ui.book.property("zoom") == 1 and ui.book.property("panX") == 0
+
+
+def test_bookmarks(qt, tmp_path, comic_folder):
+    ui = Ui(tmp_path / "data")
+    ui.read(comic_folder)
+    ui.turn(1)
+    ui.key(Qt.Key.Key_B)
+    marks = ui.app.bookmarks
+    assert marks.property("here") and marks.isMarked(1)
+    mark = marks.property("items")[0]["id"]
+    assert marks.setLabel(mark, "  The  fight ")
+    ui.key(Qt.Key.Key_Home)
+    assert ui.label == "1 / 5" and not marks.property("here")
+    ui.window = None
+    ui.app.shutdown()
+
+    again = Ui(tmp_path / "data")
+    again.app.library.read(1)
+    wait_until(lambda: again.screen == "reader")
+    wait(300)
+    panel = again.window.findChild(QObject, "bookmarksPanel")
+    QMetaObject.invokeMethod(panel, "open")
+    wait(600)
+    assert again.app.bookmarks.property("items")[0]["label"] == "The fight"
+    # Clicking the bookmark jumps to its page.
+    right = again.window.width()
+    QTest.mouseClick(again.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     QPoint(right - 240, 24 + 56 + 44))
+    wait(600)
+    assert again.label == "2–3 / 5" and not panel.property("opened")
+    again.key(Qt.Key.Key_Home)
+    # Its remove button only removes it.
+    QMetaObject.invokeMethod(panel, "open")
+    wait(600)
+    QTest.mouseClick(again.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                     QPoint(right - 24 - 4 - 20, 24 + 56 + 44))
+    wait(400)
+    assert again.app.bookmarks.property("items") == []
+    assert again.label == "1 / 5" and panel.property("opened")
+    again.window = None
+    again.app.shutdown()
+    assert not [w for w in again.warnings if "Failed to get image" not in w]
+
+
+def test_each_comic_has_its_own_direction(ui, comic_folder, make_zip):
+    ui.read(comic_folder)
+    ui.turn(1)
+    ui.app.library.setDirection(1, "rtl")
+    assert ui.app.reader.property("rightToLeft") and ui.label == "2–3 / 5"
+    ui.app.reader.close()
+    ui.app.library.select(0)
+    ui.read(make_zip([(f"{n}.png", image_bytes()) for n in range(5)]))
+    assert not ui.app.reader.property("rightToLeft")
+    ui.app.reader.close()
+    ui.app.library.read(1)
+    wait_until(lambda: ui.screen == "reader")
+    assert ui.app.reader.property("rightToLeft")
+    ui.app.library.setDirection(1, "")
+    assert not ui.app.reader.property("rightToLeft")
+
+
+def test_turning_without_animation(ui, comic_folder):
+    ui.read(comic_folder)
+    ui.app.settings.set_value("page_effect", "none")
+    QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", 1))
+    assert ui.label == "2–3 / 5"
+    QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", -1))
+    QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", -1))
+    assert ui.label == "1 / 5"

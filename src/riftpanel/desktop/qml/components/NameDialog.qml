@@ -6,6 +6,7 @@ Basic.Popup {
     id: dialog
     property string heading: ""
     property string name: ""
+    property string label: "Name"
     property var accept: text => true
     function ask(title, initial, action) { heading = title; name = initial; accept = action; open() }
     function submit() { if (accept(name)) close() }
@@ -21,7 +22,7 @@ Basic.Popup {
     contentItem: Column {
         spacing: 16
         Label { text: dialog.heading; font.family: Theme.display; font.pixelSize: 20 }
-        Field { id: field; width: parent.width; label: "Name"; value: ""; maximum: 60; onEdited: v => dialog.name = v; onAccepted: dialog.submit() }
+        Field { id: field; width: parent.width; label: dialog.label; value: ""; maximum: 60; onEdited: v => dialog.name = v; onAccepted: dialog.submit() }
         Label { visible: library.notice !== ""; width: parent.width; text: library.notice; color: Theme.warning; wrapMode: Text.WordWrap; font.pixelSize: 14 }
         Row {
             anchors.right: parent.right

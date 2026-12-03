@@ -22,6 +22,7 @@ from .core.infrastructure.imaging.processor import PillowImageProcessor
 from .core.infrastructure.settings.app_settings import AppSettings
 from .desktop.bridge.image_provider import PageImageProvider
 from .desktop.bridge.sound_engine import SoundEngine
+from .desktop.viewmodels.bookmarks_viewmodel import BookmarksViewModel
 from .desktop.viewmodels.import_viewmodel import ImportViewModel
 from .desktop.viewmodels.library_viewmodel import LibraryViewModel
 from .desktop.viewmodels.reader_viewmodel import ReaderViewModel
@@ -81,6 +82,8 @@ class Application(QObject):
         self.reader = ReaderViewModel(self.loader, self.settings, self)
         self.sounds = SoundEngine(RESOURCES / "sounds", self.settings, self)
         self.library = LibraryViewModel(library, self.loader, self.reader, warning, self)
+        self.bookmarks = BookmarksViewModel(library, self.reader, self)
+        self.bookmarks.failed.connect(self.library.notify)
         self.importer.saved.connect(self._on_saved)
         self.importer.duplicateFound.connect(self.library.show_existing)
 
@@ -92,6 +95,7 @@ class Application(QObject):
             "importer": self.importer,
             "reader": self.reader,
             "library": self.library,
+            "bookmarks": self.bookmarks,
             "sounds": self.sounds,
             "iconPath": QUrl.fromLocalFile(str(RESOURCES / "icons")).toString() + "/",
         }.items():

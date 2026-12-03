@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -6,7 +7,7 @@ from riftpanel.core.application.services.import_service import ImportService
 from riftpanel.core.application.services.library_service import LibraryService
 from riftpanel.core.domain import exceptions as ex
 from riftpanel.core.domain.arrangement import PageArrangement
-from riftpanel.core.domain.enums import SourceType
+from riftpanel.core.domain.enums import ReadingDirection, SourceType
 from riftpanel.core.domain.library import Status
 from riftpanel.core.domain.models import Comic, ComicDetails, Page
 from riftpanel.core.infrastructure.database.connection import Database
@@ -223,3 +224,51 @@ def test_settings_round_trip_and_old_file(path, tmp_path):
     assert again.get("reading_direction") == "rtl" and again.get("sound_volume") == 1.0
     old.write_text("{broken")
     assert AppSettings(Database(None), old).get("animation_ms") == DEFAULTS["animation_ms"]
+
+
+# -- bookmarks and direction -----------------------------------------------------------
+def test_bookmarks_follow_their_page(library):
+    id_ = library.add(make())
+    assert library.toggle_bookmark(id_, [1, 2])
+    mark = library.bookmarks(id_)[0]
+    assert (mark.page, mark.label) == (1, "")
+    library.label_bookmark(mark.id, " a  note ")
+    comic = library.get(id_)
+    pages = comic.pages
+    library.update(id_, replace(comic, pages=(*pages[2:], pages[1], pages[0])))
+    assert [(b.page, b.label) for b in library.bookmarks(id_)] == [(len(pages) - 2, "a note")]
+    # Left out: hidden, then back when the page returns.
+    library.update(id_, replace(comic, pages=(pages[0], *pages[2:]), excluded=(pages[1],)))
+    assert library.bookmarks(id_) == []
+    library.update(id_, comic)
+    assert library.bookmarks(id_)[0].page == 1
+    assert not library.toggle_bookmark(id_, [1, 2])
+    assert library.bookmarks(id_) == []
+
+
+def test_removing_a_comic_removes_its_bookmarks(library):
+    id_ = library.add(make())
+    library.toggle_bookmark(id_, [0])
+    library.remove(id_)
+    assert library.bookmarks(id_) == []
+
+
+def test_reading_direction_is_kept_when_editing(library):
+    id_ = library.add(make())
+    assert library.get(id_).reading_direction is None
+    library.set_reading_direction(id_, ReadingDirection.RIGHT_TO_LEFT)
+    library.update(id_, make(title="Edited"))
+    assert library.get(id_).reading_direction is ReadingDirection.RIGHT_TO_LEFT
+    library.set_reading_direction(id_, None)
+    assert library.get(id_).reading_direction is None
+
+
+def test_version_1_library_upgrades(path):
+    old = Database(path, MIGRATIONS[:1])
+    old.close()
+    db = Database(path)
+    library = LibraryService(SqliteComicRepository(db))
+    id_ = library.add(make())
+    library.toggle_bookmark(id_, [0])
+    assert library.bookmarks(id_) and path.with_suffix(".v1.bak").exists()
+    db.close()

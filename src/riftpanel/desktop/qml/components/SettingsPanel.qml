@@ -39,10 +39,18 @@ Basic.Drawer {
             }
             Choice {
                 width: parent.width
-                label: "Reading direction"
+                label: "Reading direction for all comics"
                 options: [{ text: "Left to right", value: "ltr" }, { text: "Right to left", value: "rtl" }]
                 value: appSettings.readingDirection
                 onPicked: v => appSettings.readingDirection = v
+            }
+            Choice {
+                width: parent.width
+                visible: reader.isOpen
+                label: "Reading direction for this comic"
+                options: [{ text: "Default", value: "" }, { text: "Left to right", value: "ltr" }, { text: "Right to left", value: "rtl" }]
+                value: reader.ownDirection
+                onPicked: v => library.setDirection(reader.comicId, v)
             }
             Toggle {
                 width: parent.width
@@ -55,13 +63,14 @@ Basic.Drawer {
             Choice {
                 width: parent.width
                 label: "Page turn"
-                options: [{ text: "Paper curl", value: "curl" }, { text: "Simple fold", value: "fold" }]
+                options: [{ text: "Paper curl", value: "curl" }, { text: "Simple fold", value: "fold" }, { text: "None", value: "none" }]
                 value: appSettings.pageEffect
                 onPicked: v => appSettings.pageEffect = v
             }
             LabeledSlider {
                 width: parent.width
                 label: "Turn time"
+                enabled: appSettings.pageEffect !== "none"
                 from: 250; to: 2000
                 value: appSettings.animationMs
                 valueText: (appSettings.animationMs / 1000).toFixed(2) + " s"
@@ -70,6 +79,7 @@ Basic.Drawer {
             LabeledSlider {
                 width: parent.width
                 label: "Curl size"
+                enabled: appSettings.pageEffect === "curl"
                 from: 0.1
                 value: appSettings.curlAmount
                 onMoved: v => appSettings.curlAmount = v
@@ -77,6 +87,7 @@ Basic.Drawer {
             LabeledSlider {
                 width: parent.width
                 label: "Shadows"
+                enabled: appSettings.pageEffect !== "none"
                 value: appSettings.shadowStrength
                 onMoved: v => appSettings.shadowStrength = v
             }
@@ -108,13 +119,18 @@ Basic.Drawer {
                 text: "Closing a comic"; checked: appSettings.soundBookClose
                 onToggled: appSettings.soundBookClose = checked
             }
+            Toggle {
+                width: parent.width; enabled: appSettings.soundEnabled
+                text: "Bookmarks"; checked: appSettings.soundBookmark
+                onToggled: appSettings.soundBookmark = checked
+            }
             Rectangle { width: parent.width; height: 1; color: Theme.border }
             Label { text: "Keyboard"; color: Theme.textSoft; font.pixelSize: 13 }
             Label {
                 width: parent.width
                 font.pixelSize: 13
                 lineHeight: 1.5
-                text: "← →  Turn the page\nF  Full screen\nH  Hide or show controls\nEsc  Leave full screen or close the comic"
+                text: "← →  Turn the page\nHome, End  First or last page\n+ −  Zoom in or out (or Ctrl+wheel)\n0  Reset zoom\n↑ ↓  Move up or down when zoomed\nB  Add or remove a bookmark\nF  Full screen\nH  Hide or show controls\nEsc  Leave full screen or close the comic"
             }
         }
     }

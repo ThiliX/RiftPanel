@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 
+from ...domain.enums import ReadingDirection
 from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
-from ...domain.library import Collection, ComicSummary
+from ...domain.library import Bookmark, Collection, ComicSummary
 from ...domain.models import Comic
 from ..ports.comic_repository import ComicRepository
 from ..ports.page_source import PageSource
@@ -104,6 +105,29 @@ class LibraryService:
         self._repository.save_progress(
             comic_id, replace(self._repository.progress(comic_id), current_page=0)
         )
+
+    def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
+        """``None`` follows the app's default."""
+        self._repository.set_reading_direction(comic_id, direction)
+
+    # -- bookmarks ------------------------------------------------------------
+    def bookmarks(self, comic_id: int) -> list[Bookmark]:
+        return self._repository.bookmarks(comic_id)
+
+    def toggle_bookmark(self, comic_id: int, pages: Sequence[int]) -> bool:
+        """Mark the first of the pages in view, or clear every mark on them."""
+        marks = [b for b in self._repository.bookmarks(comic_id) if b.page in pages]
+        for mark in marks:
+            self._repository.remove_bookmark(mark.id)
+        if not marks and pages:
+            self._repository.add_bookmark(comic_id, pages[0], self._clock())
+        return not marks
+
+    def label_bookmark(self, bookmark_id: int, label: str) -> None:
+        self._repository.set_bookmark_label(bookmark_id, " ".join(label.split()))
+
+    def remove_bookmark(self, bookmark_id: int) -> None:
+        self._repository.remove_bookmark(bookmark_id)
 
     # -- collections ----------------------------------------------------------
     def collections(self) -> list[Collection]:

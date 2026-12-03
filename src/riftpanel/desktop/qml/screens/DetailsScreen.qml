@@ -115,6 +115,13 @@ FocusScope {
                     onToggled: library.setCompleted(checked)
                 }
 
+                C.Choice {
+                    width: Math.min(parent.width, 420)
+                    label: "Reading direction"
+                    options: [{ text: "Default", value: "" }, { text: "Left to right", value: "ltr" }, { text: "Right to left", value: "rtl" }]
+                    value: screen.text("direction")
+                    onPicked: v => library.setDirection(library.selectedId, v)
+                }
                 C.Label { text: "Collections"; color: C.Theme.textSoft; font.pixelSize: 13 }
                 Flow {
                     width: parent.width

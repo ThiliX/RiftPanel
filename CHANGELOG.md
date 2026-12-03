@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Zoom and pan
+- Bookmarks with notes, a bookmark ribbon on the page, and a bookmark sound
+- Reading direction for each comic
+- Page turning without animation
+- Home and End keys
+
 ## 0.2.0 (unreleased)
 
 - Saved library: bookshelf, comic details, search, status filter, sorting, favorites and collections

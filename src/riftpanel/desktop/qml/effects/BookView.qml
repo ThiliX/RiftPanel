@@ -16,14 +16,61 @@ Item {
     readonly property real pageHeight: Math.max(80, Math.round(Math.min(
         height - 2 * edge, (width - 2 * edge) / (slots * reader.pageAspect))))
     readonly property real pageWidth: Math.max(50, Math.round(pageHeight * reader.pageAspect))
+    readonly property size layerSize: {
+        const k = Math.min(2, zoom) * Screen.devicePixelRatio
+        return Qt.size(Math.ceil(pageWidth * k), Math.ceil(pageHeight * k))
+    }
     readonly property int wantedDecode: Math.ceil(pageHeight * Screen.devicePixelRatio / 256) * 256
     property int decodeHeight: 0
     onWantedDecodeChanged: settle.restart()
+    // Zoomed pages load sharper, but only the open spread, to limit memory.
+    readonly property int wantedSharp: Math.max(wantedDecode, Math.min(4096,
+        Math.ceil(pageHeight * zoom * Screen.devicePixelRatio / 512) * 512))
+    property int sharpHeight: 0
+    onWantedSharpChanged: settle.restart()
     Timer {
         id: settle
         interval: 150
         running: true
-        onTriggered: { book.decodeHeight = book.wantedDecode; reader.setDecodeHeight(book.wantedDecode) }
+        onTriggered: {
+            book.decodeHeight = book.wantedDecode
+            book.sharpHeight = book.zoom > 1 ? book.wantedSharp : book.wantedDecode
+            reader.setDecodeHeight(book.wantedDecode)
+        }
+    }
+
+    // ---- zoom and pan --------------------------------------------------------
+    readonly property real maxZoom: 5
+    property real zoom: 1
+    property real panX: 0
+    property real panY: 0
+    readonly property bool zoomed: zoom > 1
+    property bool panning: false
+    readonly property real spareX: Math.max(0, ((body.hasLeft && body.hasRight ? 2 : 1) * pageWidth * zoom - width) / 2)
+    readonly property real spareY: Math.max(0, (pageHeight * zoom - height) / 2)
+
+    function panTo(x, y) {
+        panX = Math.max(-spareX, Math.min(spareX, x))
+        panY = Math.max(-spareY, Math.min(spareY, y))
+    }
+    // The point under (x, y) stays where it is.
+    function zoomTo(value, x, y) {
+        const next = value < 1.02 ? 1 : Math.min(maxZoom, value)
+        if (next === zoom) return
+        if (dragging) cancelTurn()
+        const fx = x - width / 2, fy = y - height / 2, ratio = next / zoom
+        zoom = next
+        panTo(fx - (fx - panX) * ratio, fy - (fy - panY) * ratio)
+    }
+    function zoomBy(factor) { zoomTo(zoom * factor, width / 2, height / 2) }
+    function resetZoom() { zoomTo(1, width / 2, height / 2) }
+    // Start each page at its top, on the side where reading begins.
+    function panToStart() { if (zoomed) panTo(rtl ? -spareX : spareX, spareY) }
+    onSpareXChanged: panTo(panX, panY)
+    onSpareYChanged: panTo(panX, panY)
+    Connections {
+        target: reader
+        function onSpreadChanged() { book.panToStart() }
     }
 
     // ---- shader availability -------------------------------------------------
@@ -102,6 +149,14 @@ Item {
     }
 
     function turn(delta) {
+        if (appSettings.pageEffect === "none") {
+            const next = current + delta
+            if (next < 0 || next >= reader.spreadCount) return
+            finishNow()
+            sounds.play("page_turn")
+            reader.goToSpread(next)
+            return
+        }
         if (!begin(delta, true)) return
         sounds.play("page_turn")
         animateTo(true, appSettings.animationMs, pageHeight * 0.14)
@@ -132,7 +187,7 @@ Item {
     Connections {
         target: reader
         function onLayoutChanged() { book.cancelTurn() }
-        function onComicChanged() { book.cancelTurn() }
+        function onComicChanged() { book.cancelTurn(); book.resetZoom() }
     }
 
     NumberAnimation {
@@ -161,6 +216,22 @@ Item {
         height: book.pageHeight
         x: Math.round((book.width - width) / 2 + shift)
         y: Math.round((book.height - height) / 2)
+        // Zoom around the middle of the window, then pan.
+        transform: [
+            Scale {
+                origin.x: book.width / 2 - body.x
+                origin.y: book.height / 2 - body.y
+                xScale: body.shownZoom; yScale: body.shownZoom
+            },
+            Translate { x: body.shownX; y: body.shownY }
+        ]
+        property real shownZoom: book.zoom
+        property real shownX: book.panX
+        property real shownY: book.panY
+        component Glide: NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
+        Behavior on shownZoom { Glide { } }
+        Behavior on shownX { enabled: !book.panning; Glide { } }
+        Behavior on shownY { enabled: !book.panning; Glide { } }
 
         // Soft shadow under the book.
         Repeater {
@@ -243,11 +314,12 @@ Item {
                     width: book.pageWidth; height: book.pageHeight
                     page: reader.revision >= 0 ? reader.pageAt(layerItem.spread, "left") : -1
                     session: reader.session
-                    decodeHeight: book.decodeHeight
+                    decodeHeight: layerItem.spread === book.current ? book.sharpHeight : book.decodeHeight
                     visible: exists && (layerItem.shows(true) || layerItem.leftFolds)
                     z: layerItem.leftFolds ? 2 : 0
-                    layer.enabled: book.curling
+                    layer.enabled: book.curling && (book.turning || !book.zoomed)
                     layer.smooth: true
+                    layer.textureSize: book.layerSize
                     shade: layerItem.leftFolds ? book.foldShade : 0
                     transform: Foldable { active: layerItem.leftFolds; leftSide: true }
                 }
@@ -258,11 +330,12 @@ Item {
                     width: book.pageWidth; height: book.pageHeight
                     page: reader.revision >= 0 ? reader.pageAt(layerItem.spread, "right") : -1
                     session: reader.session
-                    decodeHeight: book.decodeHeight
+                    decodeHeight: layerItem.spread === book.current ? book.sharpHeight : book.decodeHeight
                     visible: exists && (layerItem.shows(false) || layerItem.rightFolds)
                     z: layerItem.rightFolds ? 2 : 0
-                    layer.enabled: book.curling
+                    layer.enabled: book.curling && (book.turning || !book.zoomed)
                     layer.smooth: true
+                    layer.textureSize: book.layerSize
                     shade: layerItem.rightFolds ? book.foldShade : 0
                     transform: Foldable { active: layerItem.rightFolds; leftSide: false }
                 }
@@ -329,7 +402,7 @@ Item {
         property real lastX
         property real lastTime
         property real velocity: 0
-        cursorShape: book.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+        cursorShape: book.dragging || book.panning ? Qt.ClosedHandCursor : book.zoomed ? Qt.OpenHandCursor : Qt.ArrowCursor
 
         function sheetX(x) {
             const local = x - body.x - book.pageWidth
@@ -339,10 +412,16 @@ Item {
             press = Qt.point(event.x, event.y)
             pressedLeft = event.x < width / 2
             velocity = 0
+            if (book.zoomed) { book.panning = true; grab = Qt.point(book.panX, book.panY) }
         }
         onPositionChanged: event => {
             if (!pressed) return
+            if (book.panning) {
+                book.panTo(grab.x + event.x - press.x, grab.y + event.y - press.y)
+                return
+            }
             if (!book.dragging) {
+                if (appSettings.pageEffect === "none") return
                 if (Math.abs(event.x - press.x) < 8) return
                 if (!book.begin(pressedLeft === book.rtl ? 1 : -1, press.y > height / 2)) return
                 book.dragging = true
@@ -360,6 +439,7 @@ Item {
             book.lifted = book.constrain(Qt.point(sheetX(event.x) + grab.x, event.y + grab.y))
         }
         onReleased: event => {
+            if (book.panning) { book.panning = false; return }
             if (!book.dragging) {
                 if (Math.abs(event.x - press.x) < 8) book.turnSide(pressedLeft)
                 return
@@ -370,6 +450,12 @@ Item {
             const left = turned ? 1 - book.progress : book.progress
             book.animateTo(turned !== book.reversed, Math.max(180, appSettings.animationMs * left), 0)
         }
-        onCanceled: book.cancelTurn()
+        onCanceled: { book.panning = false; book.cancelTurn() }
+        onWheel: event => {
+            if (event.modifiers & Qt.ControlModifier)
+                book.zoomTo(book.zoom * Math.pow(1.0015, event.angleDelta.y), event.x, event.y)
+            else if (book.zoomed)
+                book.panTo(book.panX + event.angleDelta.x, book.panY + event.angleDelta.y)
+        }
     }
 }

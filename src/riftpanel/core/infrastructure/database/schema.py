@@ -54,4 +54,16 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
     """,
+    # 2: bookmarks and a reading direction for each comic
+    """
+    ALTER TABLE comics ADD COLUMN reading_direction TEXT;  -- NULL: use the app's default
+    CREATE TABLE bookmarks (
+        id INTEGER PRIMARY KEY,
+        comic_id INTEGER NOT NULL REFERENCES comics(id) ON DELETE CASCADE,
+        page_id INTEGER NOT NULL UNIQUE REFERENCES pages(id) ON DELETE CASCADE,
+        label TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX bookmarks_comic ON bookmarks(comic_id);
+    """,
 )

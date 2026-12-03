@@ -5,8 +5,8 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict
 
-from ...domain.enums import SourceType
-from ...domain.library import Collection, ComicSummary, Progress
+from ...domain.enums import ReadingDirection, SourceType
+from ...domain.library import Bookmark, Collection, ComicSummary, Progress
 from ...domain.models import Comic, ComicDetails, Page
 from .connection import Database
 
@@ -86,6 +86,7 @@ class SqliteComicRepository:
             excluded=tuple(_page(r) for r in rows if r["page_order"] is None),
             cover_index=cover,
             order_confirmed=bool(row["order_confirmed"]),
+            reading_direction=ReadingDirection(row["reading_direction"]) if row["reading_direction"] else None,
         )
 
     def find_by_source(self, location: str) -> int | None:
@@ -176,6 +177,38 @@ class SqliteComicRepository:
                 (progress.current_page, progress.last_opened_at, progress.completed,
                  progress.completion_date, comic_id),
             )
+
+    def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
+        with self._db.transaction() as tx:
+            tx.execute(
+                "UPDATE comics SET reading_direction = ? WHERE id = ?",
+                (direction.value if direction else None, comic_id),
+            )
+
+    # -- bookmarks: tied to the page itself, so they follow it when pages move ------
+    def bookmarks(self, comic_id: int) -> list[Bookmark]:
+        rows = self._db.query(
+            "SELECT b.id, p.page_order, b.label FROM bookmarks b JOIN pages p ON p.id = b.page_id"
+            " WHERE b.comic_id = ? AND p.page_order IS NOT NULL ORDER BY p.page_order",
+            (comic_id,),
+        )
+        return [Bookmark(row["id"], row["page_order"], row["label"]) for row in rows]
+
+    def add_bookmark(self, comic_id: int, page: int, now: str) -> None:
+        with self._db.transaction() as tx:
+            tx.execute(
+                "INSERT OR IGNORE INTO bookmarks (comic_id, page_id, created_at)"
+                " SELECT comic_id, id, ? FROM pages WHERE comic_id = ? AND page_order = ?",
+                (now, comic_id, page),
+            )
+
+    def set_bookmark_label(self, bookmark_id: int, label: str) -> None:
+        with self._db.transaction() as tx:
+            tx.execute("UPDATE bookmarks SET label = ? WHERE id = ?", (label, bookmark_id))
+
+    def remove_bookmark(self, bookmark_id: int) -> None:
+        with self._db.transaction() as tx:
+            tx.execute("DELETE FROM bookmarks WHERE id = ?", (bookmark_id,))
 
     # -- collections ---------------------------------------------------------------
     def collections(self) -> list[Collection]:

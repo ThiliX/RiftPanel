@@ -44,6 +44,13 @@ class Collection:
 
 
 @dataclass(frozen=True, slots=True)
+class Bookmark:
+    id: int
+    page: int  # place in the current page order
+    label: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Progress:
     current_page: int = 0
     last_opened_at: str | None = None

@@ -53,3 +53,4 @@ class SettingsViewModel(QObject):
     soundPageTurn = _setting("sound_page_turn", bool, changed)
     soundBookOpen = _setting("sound_book_open", bool, changed)
     soundBookClose = _setting("sound_book_close", bool, changed)
+    soundBookmark = _setting("sound_bookmark", bool, changed)

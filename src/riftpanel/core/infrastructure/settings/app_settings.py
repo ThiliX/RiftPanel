@@ -25,12 +25,13 @@ DEFAULTS: dict[str, Any] = {
     "sound_page_turn": True,
     "sound_book_open": True,
     "sound_book_close": True,
+    "sound_bookmark": True,
 }
 
 CHOICES: dict[str, set[str]] = {
     "page_mode": {"single", "double"},
     "reading_direction": {"ltr", "rtl"},
-    "page_effect": {"curl", "fold"},
+    "page_effect": {"curl", "fold", "none"},
 }
 
 RANGES: dict[str, tuple[float, float]] = {

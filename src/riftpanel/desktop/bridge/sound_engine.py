@@ -11,7 +11,7 @@ from ..viewmodels.settings_viewmodel import SettingsViewModel
 
 log = logging.getLogger(__name__)
 
-EFFECTS = ("page_turn", "book_open", "book_close")
+EFFECTS = ("page_turn", "book_open", "book_close", "bookmark")
 
 
 class SoundEngine(QObject):

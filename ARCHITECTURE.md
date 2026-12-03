@@ -18,6 +18,10 @@
 
 Three spreads stay loaded in QML, so a turn never decodes an image.
 
+## Zoom
+
+`BookView.qml` scales and moves the whole book, so page turns also work while zoomed. Only the open spread is decoded at the higher size (up to 4096 pixels tall); neighbours stay at normal size to limit memory.
+
 ## Page curl
 
 `BookView.qml` tracks where the lifted corner is. `CurlSheet.qml` turns that into a fold line and curl radius. `page_curl.frag` wraps the sheet around a cylinder at the fold and adds light and shadow.
@@ -43,6 +47,8 @@ The chosen cover is for the library picture; it does not move the page.
 - If the library is damaged, RiftPanel leaves the file alone, starts with a temporary empty library and says that changes will not be saved.
 - Comic files stay where they are. The library stores their location, page list and the checksum of each page.
 - A moved comic is accepted if every saved page is there under the same file name. Page contents are not compared.
+- Bookmarks belong to a page, not a page number, so they follow it when pages are rearranged. A bookmark on a left-out page is hidden until the page returns.
+- A comic's reading direction is empty until chosen, which means it follows the app's default.
 - Covers are read through `PageLoader`, like pages.
 - Opening and finding comics happens on worker threads.
 
@@ -53,6 +59,6 @@ Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or dupli
 ## Known limits
 
 - A wide image holding two pages is shrunk into one page slot.
-- Reading direction is one app-wide setting until milestone 5.
 - In one-page mode, going back plays the forward turn in reverse.
 - The curl is 2.5D with no perspective, and its speed has not been benchmarked.
+- Zooming by touchscreen pinch is not supported.

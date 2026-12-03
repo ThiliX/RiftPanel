@@ -6,22 +6,25 @@
 
 RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
 
-> **Status:** version 0.2.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
+> **Status:** version 0.3.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
 
 ## What works today
 
 - Opens image folders, CBZ files and ZIP files (JPG, PNG, WEBP)
 - Saves comics in a library with covers, search, status filter, sorting, favorites and collections
+- Zoom up to 500% and drag to look around
+- Bookmarks with notes
+- A reading direction for each comic, or one default for all
 - Remembers where you stopped, even after closing the app
 - Finds comics again after you move their files
 - Puts pages in the right order (`page2` before `page10`) and points out anything unclear
 - Two-page and one-page reading, left to right or right to left
 - A page organizer: drag pages, rotate or leave them out, pick a cover, undo, and edit comic details
-- A GPU page curl you can drag from either corner, with a simpler fold when no GPU is available
+- A GPU page curl you can drag from either corner, with a simpler fold when no GPU is available, or no animation at all
 - Original page-turn, open and close sounds
 - Never changes your comic files, and never unpacks archives to disk
 
-Not built yet: zoom, bookmarks, a reading direction for each comic, and an installer.
+Not built yet: an installer.
 
 ## Screenshots
 
@@ -48,6 +51,11 @@ If your antivirus inspects secure traffic, pip may report a certificate error. S
 | Action | How |
 | --- | --- |
 | Turn the page | Arrow keys, click a side, drag a page, or the on-screen arrows |
+| First or last page | Home, End |
+| Zoom | + and -, Ctrl+mouse wheel, or the on-screen buttons |
+| Reset zoom | 0 |
+| Look around when zoomed | Drag, mouse wheel, or up and down arrows |
+| Add or remove a bookmark | B |
 | Full screen | F |
 | Hide controls | H |
 | Leave full screen, close the comic, or return to the library | Esc |
