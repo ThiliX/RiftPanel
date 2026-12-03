@@ -56,9 +56,16 @@ The chosen cover is for the library picture; it does not move the page.
 
 Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or duplicate entries, suspicious compression, and anything over its limits for file count, file size or total size. Reads are capped too, because stated sizes can lie. Only real JPG, PNG and WEBP data is decoded, up to 120 million pixels.
 
+## Windows package
+
+`packaging/build.py` runs PyInstaller, leaves out unused Qt parts, and makes a ZIP and an MSI. `make_msi.py` writes the MSI with Python's own `msilib`, which Python 3.13 removed. The upgrade code in it must never change. Upgrades copy every file (`REINSTALLMODE=amus`) because Windows would otherwise skip unchanged files and then delete them with the old version.
+
 ## Known limits
 
 - A wide image holding two pages is shrunk into one page slot.
 - In one-page mode, going back plays the forward turn in reverse.
-- The curl is 2.5D with no perspective, and its speed has not been benchmarked.
+- The curl is 2.5D with no perspective.
 - Zooming by touchscreen pinch is not supported.
+- The installer is not digitally signed.
+- The app has not been tested with a real screen reader.
+- Windows 10 has not been tested.

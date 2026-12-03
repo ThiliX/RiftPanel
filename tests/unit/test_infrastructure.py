@@ -69,3 +69,15 @@ def test_thumbnail_cache_round_trip_and_cleanup(tmp_path):
     assert cache.get("k").width == 4
     cache.cleanup()
     assert cache.get("k") is None
+
+
+def test_smaller_cache_limit_drops_old_items():
+    from types import SimpleNamespace
+
+    from riftpanel.core.infrastructure.cache.lru_cache import LruCache
+
+    cache = LruCache(100)
+    for name in "abc":
+        cache.put(name, SimpleNamespace(cost=30))
+    cache.resize(60)
+    assert cache.get("a") is None and cache.get("c") is not None and cache.total_cost == 60

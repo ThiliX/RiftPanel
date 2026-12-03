@@ -184,9 +184,10 @@ Item {
             clip: true
             focus: true
             activeFocusOnTab: true
-            readonly property int columns: Math.max(1, Math.floor(width / 176))
+            readonly property int wanted: ({ small: 136, medium: 176, large: 240 })[appSettings.coverSize]
+            readonly property int columns: Math.max(1, Math.floor(width / wanted))
             cellWidth: Math.floor(width / columns)
-            readonly property real cardWidth: Math.min(cellWidth - 18, 190)
+            readonly property real cardWidth: Math.min(cellWidth - 18, wanted + 14)
             cellHeight: cardWidth * 1.5 + 78
             model: library.model
             boundsBehavior: Flickable.StopAtBounds
@@ -211,7 +212,10 @@ Item {
                 height: grid.cellHeight
                 chosen: grid.activeFocus && grid.keyboard && GridView.isCurrentItem
                 Accessible.role: Accessible.ListItem
-                Accessible.name: title
+                Accessible.name: title + (issue ? ", issue " + issue : "") + (favorite ? ", favorite" : "")
+                    + (completed ? ", completed" : fraction > 0 ? ", " + Math.round(fraction * 100) + " percent read" : "")
+                Accessible.focusable: true
+                Accessible.onPressAction: library.select(comicId)
                 TapHandler { onTapped: { grid.currentIndex = cell.index; grid.keyboard = false; library.select(cell.comicId) } }
             }
             Keys.onPressed: event => {

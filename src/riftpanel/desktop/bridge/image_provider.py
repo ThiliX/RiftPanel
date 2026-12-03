@@ -17,10 +17,12 @@ log = logging.getLogger(__name__)
 
 
 def to_qimage(image: DecodedImage) -> QImage:
-    # copy() detaches the pixels from Python-owned memory.
+    # The graphics card takes this format as it is. Converting here, on the image
+    # thread, keeps large pages from stalling the drawing thread. It also copies the
+    # pixels out of Python-owned memory.
     return QImage(
         image.rgba, image.width, image.height, image.width * 4, QImage.Format.Format_RGBA8888
-    ).copy()
+    ).convertToFormat(QImage.Format.Format_RGBA8888_Premultiplied)
 
 
 class PageImageProvider(QQuickImageProvider):

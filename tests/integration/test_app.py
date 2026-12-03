@@ -39,6 +39,7 @@ class Ui:
         self.window = self.app.engine.rootObjects()[0]
         self.app.settings.set_value("animation_ms", 250)
         self.app.settings.set_value("sound_enabled", False)
+        self.window.resize(1280, 800)  # the test screen is smaller
         self.window.requestActivate()
         wait(100)
 
@@ -514,3 +515,51 @@ def test_turning_without_animation(ui, comic_folder):
     QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", -1))
     QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", -1))
     assert ui.label == "1 / 5"
+
+
+# -- settings added for 1.0 ------------------------------------------------------------
+def test_missing_files_are_listed(ui, comic_folder, tmp_path):
+    add(ui, comic_folder)
+    job = ui.app.maintenance
+    job.checkFiles()
+    wait_until(lambda: not job.property("busy"))
+    assert "in place" in job.property("result")
+    comic_folder.rename(tmp_path / "elsewhere")
+    job.checkFiles()
+    wait_until(lambda: not job.property("busy"))
+    assert [m["id"] for m in job.property("missing")] == [1]
+
+
+def test_previews_can_be_cleared(ui, comic_folder, tmp_path):
+    open_organizer(ui, comic_folder)
+    wait(500)
+    job = ui.app.maintenance
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "settingsPanel"), "open")
+    wait_until(lambda: not job.property("busy"))
+    assert list((tmp_path / "data/thumbnails").glob("*.jpg"))
+    job.clearPreviews()
+    wait_until(lambda: not job.property("busy"))
+    assert not list((tmp_path / "data/thumbnails").glob("*.jpg"))
+    assert len(list(comic_folder.glob("*.png"))) == 5
+    wait(300)
+
+
+def test_reduced_motion_turns_at_once(ui, comic_folder):
+    ui.read(comic_folder)
+    ui.app.settings.set_value("reduce_motion", True)
+    QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", 1))
+    assert ui.label == "2–3 / 5"
+
+
+def test_page_turn_sounds_vary(ui):
+    if not ui.app.sounds._effects:
+        pytest.skip("no audio support")
+    sounds = ui.app.sounds._effects["page_turn"]
+    assert len(sounds) == 5
+    ui.app.settings.set_value("sound_enabled", True)
+    ui.app.settings.set_value("sound_volume", 0.0)
+    last = None
+    for _ in range(12):
+        ui.app.sounds.play("page_turn")
+        assert sounds[-1] is not last
+        last = sounds[-1]

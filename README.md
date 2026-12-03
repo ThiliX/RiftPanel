@@ -6,7 +6,7 @@
 
 RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
 
-> **Status:** version 0.3.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
+> **Status:** version 1.0.0. See the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md).
 
 ## What works today
 
@@ -21,16 +21,23 @@ RiftPanel is a Windows desktop comic reader that feels like holding a real book.
 - Two-page and one-page reading, left to right or right to left
 - A page organizer: drag pages, rotate or leave them out, pick a cover, undo, and edit comic details
 - A GPU page curl you can drag from either corner, with a simpler fold when no GPU is available, or no animation at all
-- Original page-turn, open and close sounds
+- Page-turn, open, close and bookmark sounds
+- Settings for cover size, reduced motion, memory use, saved previews and missing files
 - Never changes your comic files, and never unpacks archives to disk
-
-Not built yet: an installer.
 
 ## Screenshots
 
 None published yet.
 
 ## Install and run
+
+### Windows installer
+
+Build it as described under [Development](#development), then open the `.msi` file. It installs for you only and does not need administrator rights. The installer is not digitally signed, so Windows may warn you before it runs. Uninstalling keeps your library.
+
+The `.zip` file holds the same app without installing: unpack it and open `RiftPanel.exe`.
+
+### From source
 
 You need Windows 10 or 11 and Python 3.11 or newer.
 
@@ -72,13 +79,24 @@ In right-to-left comics, the left side and left arrow move forward.
 .venv\Scripts\python tools\make_sample_comic.py sample_comics
 ```
 
-Run `tools/build_shaders.py` (with the virtual environment active) after editing a shader, and `tools/build_sounds.py` to regenerate sounds.
+Run `tools/build_shaders.py` (with the virtual environment active) after editing a shader, `tools/build_sounds.py` to regenerate the made sounds, and `tools/cut_page_turns.py` to cut page turns from a recording.
+
+Build the Windows app with Python 3.11 or 3.12. The results go in `dist`.
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[package]"
+.venv\Scripts\python packaginguild.py
+```
 
 Built with Python, PySide6 (Qt Quick and QML), Pillow and pytest. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it fits together.
 
 ## Contributing
 
 Keep `core/` free of Qt, keep logic out of QML, add tests for behaviour changes, and run the full test suite before opening a pull request.
+
+## Credits
+
+Page-turn sounds are cut from "book page turn" (file 104314, freesound_community).
 
 ## License
 

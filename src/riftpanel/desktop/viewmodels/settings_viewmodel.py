@@ -54,3 +54,6 @@ class SettingsViewModel(QObject):
     soundBookOpen = _setting("sound_book_open", bool, changed)
     soundBookClose = _setting("sound_book_close", bool, changed)
     soundBookmark = _setting("sound_bookmark", bool, changed)
+    coverSize = _setting("cover_size", str, changed)
+    reduceMotion = _setting("reduce_motion", bool, changed)
+    cacheMb = _setting("cache_mb", int, changed)

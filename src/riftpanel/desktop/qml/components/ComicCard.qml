@@ -17,7 +17,7 @@ Item {
         id: frame
         width: parent.width
         height: width * 1.5
-        y: card.hovered ? -4 : 0
+        y: card.hovered && !Theme.still ? -4 : 0
         Behavior on y { NumberAnimation { duration: Theme.quick } }
         radius: 6
         color: Theme.panel
@@ -31,7 +31,7 @@ Item {
             verticalAlignment: Image.AlignTop
             source: card.cover
             opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.quick } }
         }
         Label {
             anchors.centerIn: parent

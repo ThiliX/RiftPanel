@@ -62,6 +62,9 @@ class PageLoader:
             self._open[session] = _OpenComic(comic, source)
         return session
 
+    def set_memory_limit(self, megabytes: int) -> None:
+        self._cache.resize(megabytes * 1024 * 1024)
+
     def replace_comic(self, session: int, comic: Comic) -> None:
         """Swap in an edited page list that reads from the same source."""
         with self._lock:

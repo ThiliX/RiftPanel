@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from .desktop.bridge.sound_engine import SoundEngine
 from .desktop.viewmodels.bookmarks_viewmodel import BookmarksViewModel
 from .desktop.viewmodels.import_viewmodel import ImportViewModel
 from .desktop.viewmodels.library_viewmodel import LibraryViewModel
+from .desktop.viewmodels.maintenance_viewmodel import MaintenanceViewModel
 from .desktop.viewmodels.reader_viewmodel import ReaderViewModel
 from .desktop.viewmodels.settings_viewmodel import SettingsViewModel
 
@@ -43,7 +45,8 @@ def data_directory() -> Path:
 
 
 def configure_logging(directory: Path) -> None:
-    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    # A packaged app has no console.
+    handlers: list[logging.Handler] = [logging.StreamHandler()] if sys.stderr else []
     try:
         directory.mkdir(parents=True, exist_ok=True)
         handlers.append(
@@ -54,7 +57,7 @@ def configure_logging(directory: Path) -> None:
     except OSError:
         pass  # read-only profile: console logging still works
     logging.basicConfig(
-        level=logging.INFO, handlers=handlers, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        level=logging.INFO, handlers=handlers or [logging.NullHandler()], format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
 
 
@@ -84,6 +87,9 @@ class Application(QObject):
         self.library = LibraryViewModel(library, self.loader, self.reader, warning, self)
         self.bookmarks = BookmarksViewModel(library, self.reader, self)
         self.bookmarks.failed.connect(self.library.notify)
+        self.maintenance = MaintenanceViewModel(
+            library, self.loader, self.thumbnails, self.settings, self
+        )
         self.importer.saved.connect(self._on_saved)
         self.importer.duplicateFound.connect(self.library.show_existing)
 
@@ -96,6 +102,7 @@ class Application(QObject):
             "reader": self.reader,
             "library": self.library,
             "bookmarks": self.bookmarks,
+            "maintenance": self.maintenance,
             "sounds": self.sounds,
             "iconPath": QUrl.fromLocalFile(str(RESOURCES / "icons")).toString() + "/",
         }.items():

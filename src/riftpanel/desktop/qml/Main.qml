@@ -9,6 +9,11 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1280
     height: 800
+    Component.onCompleted: {
+        // Fit small screens, leaving room for the title bar.
+        width = Math.max(minimumWidth, Math.min(width, Screen.desktopAvailableWidth - 40))
+        height = Math.max(minimumHeight, Math.min(height, Screen.desktopAvailableHeight - 60))
+    }
     minimumWidth: 640
     minimumHeight: 480
     visible: true

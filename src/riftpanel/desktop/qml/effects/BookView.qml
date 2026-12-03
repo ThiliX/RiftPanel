@@ -79,6 +79,8 @@ Item {
     readonly property bool shaderFailed: curlLoader.item ? curlLoader.item.status === ShaderEffect.Error : false
     readonly property bool curling: gpu && appSettings.pageEffect === "curl" && !shaderFailed
 
+    readonly property bool instant: appSettings.pageEffect === "none" || Theme.still
+
     // ---- turn state ----------------------------------------------------------
     property bool turning: false
     property bool dragging: false
@@ -149,7 +151,7 @@ Item {
     }
 
     function turn(delta) {
-        if (appSettings.pageEffect === "none") {
+        if (book.instant) {
             const next = current + delta
             if (next < 0 || next >= reader.spreadCount) return
             finishNow()
@@ -228,7 +230,7 @@ Item {
         property real shownZoom: book.zoom
         property real shownX: book.panX
         property real shownY: book.panY
-        component Glide: NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
+        component Glide: NumberAnimation { duration: Theme.quick; easing.type: Easing.OutQuad }
         Behavior on shownZoom { Glide { } }
         Behavior on shownX { enabled: !book.panning; Glide { } }
         Behavior on shownY { enabled: !book.panning; Glide { } }
@@ -421,7 +423,7 @@ Item {
                 return
             }
             if (!book.dragging) {
-                if (appSettings.pageEffect === "none") return
+                if (book.instant) return
                 if (Math.abs(event.x - press.x) < 8) return
                 if (!book.begin(pressedLeft === book.rtl ? 1 : -1, press.y > height / 2)) return
                 book.dragging = true

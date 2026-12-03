@@ -6,6 +6,7 @@ Basic.Drawer {
     edge: Qt.RightEdge
     width: Math.min(360, parent ? parent.width : 360)
     height: parent ? parent.height : 600
+    onAboutToShow: maintenance.measure()
     background: Rectangle {
         color: Theme.panel
         Rectangle { width: 1; height: parent.height; color: Theme.border }
@@ -125,6 +126,56 @@ Basic.Drawer {
                 onToggled: appSettings.soundBookmark = checked
             }
             Rectangle { width: parent.width; height: 1; color: Theme.border }
+            Choice {
+                width: parent.width
+                label: "Cover size in the library"
+                options: [{ text: "Small", value: "small" }, { text: "Medium", value: "medium" }, { text: "Large", value: "large" }]
+                value: appSettings.coverSize
+                onPicked: v => appSettings.coverSize = v
+            }
+            Toggle {
+                width: parent.width
+                text: "Reduce motion"
+                checked: appSettings.reduceMotion
+                onToggled: appSettings.reduceMotion = checked
+            }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            LabeledSlider {
+                width: parent.width
+                label: "Memory for pages"
+                from: 128; to: 1024
+                value: appSettings.cacheMb
+                valueText: appSettings.cacheMb + " MB"
+                onMoved: v => appSettings.cacheMb = Math.round(v / 32) * 32
+            }
+            Column {
+                width: parent.width
+                spacing: 8
+                Label { text: "Saved previews use " + maintenance.previewSize; font.pixelSize: 13; color: Theme.textSoft }
+                AppButton { implicitHeight: 38; text: "Clear previews"; enabled: !maintenance.busy; onClicked: maintenance.clearPreviews() }
+            }
+            Column {
+                width: parent.width
+                spacing: 8
+                Label { text: "Comic files"; color: Theme.textSoft; font.pixelSize: 13 }
+                AppButton {
+                    implicitHeight: 38
+                    text: maintenance.busy ? "Checking…" : "Check for missing files"
+                    enabled: !maintenance.busy
+                    onClicked: maintenance.checkFiles()
+                }
+                Label { visible: text !== ""; width: parent.width; text: maintenance.result; wrapMode: Text.WordWrap; font.pixelSize: 13 }
+                Repeater {
+                    model: maintenance.missing
+                    SideItem {
+                        required property var modelData
+                        width: content.width
+                        text: modelData.title
+                        onClicked: { panel.close(); reader.close(); library.select(modelData.id) }
+                    }
+                }
+            }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
             Label { text: "Keyboard"; color: Theme.textSoft; font.pixelSize: 13 }
             Label {
                 width: parent.width
@@ -132,6 +183,7 @@ Basic.Drawer {
                 lineHeight: 1.5
                 text: "← →  Turn the page\nHome, End  First or last page\n+ −  Zoom in or out (or Ctrl+wheel)\n0  Reset zoom\n↑ ↓  Move up or down when zoomed\nB  Add or remove a bookmark\nF  Full screen\nH  Hide or show controls\nEsc  Leave full screen or close the comic"
             }
+            Label { text: "RiftPanel " + Qt.application.version; color: Theme.textSoft; font.pixelSize: 13 }
         }
     }
 }

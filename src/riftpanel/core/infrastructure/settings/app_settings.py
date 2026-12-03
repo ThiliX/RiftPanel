@@ -26,11 +26,15 @@ DEFAULTS: dict[str, Any] = {
     "sound_book_open": True,
     "sound_book_close": True,
     "sound_bookmark": True,
+    "cover_size": "medium",
+    "reduce_motion": False,
+    "cache_mb": 320,
 }
 
 CHOICES: dict[str, set[str]] = {
     "page_mode": {"single", "double"},
     "reading_direction": {"ltr", "rtl"},
+    "cover_size": {"small", "medium", "large"},
     "page_effect": {"curl", "fold", "none"},
 }
 
@@ -39,6 +43,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "curl_amount": (0.1, 1.0),
     "shadow_strength": (0.0, 1.0),
     "sound_volume": (0.0, 1.0),
+    "cache_mb": (128, 1024),
 }
 
 

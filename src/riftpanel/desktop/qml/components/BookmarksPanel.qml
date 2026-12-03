@@ -48,6 +48,7 @@ Basic.Drawer {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: "Go to page " + (modelData.page + 1) + " " + modelData.label
+                Accessible.onPressAction: panel.pagePicked(modelData.page)
                 Keys.onReturnPressed: panel.pagePicked(modelData.page)
                 Keys.onEnterPressed: panel.pagePicked(modelData.page)
                 HoverHandler { id: hover }

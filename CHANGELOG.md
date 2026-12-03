@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 (unreleased)
+
+- Windows installer and portable ZIP
+- Recorded page-turn sounds that vary from turn to turn
+- Settings for cover size, reduced motion, page memory, saved previews and missing files
+- Better screen reader descriptions
+- The window fits small screens
+- Unexpected errors are logged, and a failed start shows a message
+
 ## 0.3.0 (unreleased)
 
 - Zoom and pan

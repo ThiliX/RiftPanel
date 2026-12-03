@@ -28,6 +28,9 @@ Item {
     onDecodeHeightChanged: reload()
     Component.onCompleted: reload()
 
+    Accessible.role: Accessible.Graphic
+    Accessible.name: "Page " + (page + 1)
+    Accessible.ignored: !visible
     Rectangle { anchors.fill: parent; color: Theme.paper }
     Image {
         id: art

@@ -133,7 +133,7 @@ FocusScope {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            Label { width: 160; horizontalAlignment: Text.AlignHCenter; text: reader.pageLabel; font.pixelSize: 13 }
+            Label { width: 160; horizontalAlignment: Text.AlignHCenter; text: reader.pageLabel; Accessible.name: "Page " + reader.pageLabel.replace("/", "of"); font.pixelSize: 13 }
             Rectangle {
                 width: 160; height: 3; radius: 2; color: Theme.surface
                 Rectangle {

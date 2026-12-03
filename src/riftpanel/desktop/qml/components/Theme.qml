@@ -17,5 +17,6 @@ QtObject {
     readonly property string display: "Bahnschrift"
     readonly property string body: "Segoe UI"
     readonly property int radius: 8
-    readonly property int quick: 140
+    readonly property bool still: appSettings.reduceMotion
+    readonly property int quick: still ? 0 : 140
 }
