@@ -3,8 +3,8 @@
 | Layer | Folder | Job |
 | --- | --- | --- |
 | Domain | `core/domain` | Page order, spreads, data types. Plain Python. |
-| Application | `core/application` | Use cases (importing) and the interfaces they need. |
-| Infrastructure | `core/infrastructure` | Files, archives, images, caches, settings. |
+| Application | `core/application` | Use cases (importing, library) and the interfaces they need. |
+| Infrastructure | `core/infrastructure` | Files, archives, images, caches, database, settings. |
 | Presentation | `desktop` | View models, QML screens, shaders, sound. |
 
 `bootstrap.py` connects the layers. Nothing in `core` may import Qt, and a test enforces this, so a future web app can reuse it.
@@ -18,6 +18,10 @@
 
 Three spreads stay loaded in QML, so a turn never decodes an image.
 
+## Zoom
+
+`BookView.qml` scales and moves the whole book, so page turns also work while zoomed. Only the open spread is decoded at the higher size (up to 4096 pixels tall); neighbours stay at normal size to limit memory.
+
 ## Page curl
 
 `BookView.qml` tracks where the lifted corner is. `CurlSheet.qml` turns that into a fold line and curl radius. `page_curl.frag` wraps the sheet around a cylinder at the fold and adds light and shadow.
@@ -29,14 +33,39 @@ Three spreads stay loaded in QML, so a turn never decodes an image.
 
 Compiled `.qsb` shaders are committed, so users don't need the shader compiler.
 
+## Page edits
+
+`PageArrangement` (domain) holds the order, rotations, removed pages, cover and undo history. It refers to pages by their automatic position, so source files are never touched. `OrganizerViewModel` shows it to QML. Saving turns it into a comic marked `order_confirmed`, which must never be re-sorted.
+
+The chosen cover is for the library picture; it does not move the page.
+
+## Library
+
+`LibraryService` holds the rules and talks to a `ComicRepository` interface. `SqliteComicRepository` is the only code with library queries. `browse()` in the domain does the filtering and sorting.
+
+- The database is `library.db` in the app data folder. Schema changes are numbered, and an existing library is copied to `library.v<N>.bak` before an upgrade.
+- If the library is damaged, RiftPanel leaves the file alone, starts with a temporary empty library and says that changes will not be saved.
+- Comic files stay where they are. The library stores their location, page list and the checksum of each page.
+- A moved comic is accepted if every saved page is there under the same file name. Page contents are not compared.
+- Bookmarks belong to a page, not a page number, so they follow it when pages are rearranged. A bookmark on a left-out page is hidden until the page returns.
+- A comic's reading direction is empty until chosen, which means it follows the app's default.
+- Covers are read through `PageLoader`, like pages.
+- Opening and finding comics happens on worker threads.
+
 ## Archive safety
 
 Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or duplicate entries, suspicious compression, and anything over its limits for file count, file size or total size. Reads are capped too, because stated sizes can lie. Only real JPG, PNG and WEBP data is decoded, up to 120 million pixels.
 
+## Windows package
+
+`packaging/build.py` runs PyInstaller, leaves out unused Qt parts, and makes a ZIP and an MSI. `make_msi.py` writes the MSI with Python's own `msilib`, which Python 3.13 removed. The upgrade code in it must never change. Upgrades copy every file (`REINSTALLMODE=amus`) because Windows would otherwise skip unchanged files and then delete them with the old version.
+
 ## Known limits
 
 - A wide image holding two pages is shrunk into one page slot.
-- Settings are stored as JSON until SQLite arrives in milestone 4.
-- Reading direction is one app-wide setting until comics are saved in milestone 4.
 - In one-page mode, going back plays the forward turn in reverse.
-- The curl is 2.5D with no perspective, and its speed has not been benchmarked.
+- The curl is 2.5D with no perspective.
+- Zooming by touchscreen pinch is not supported.
+- The installer is not digitally signed.
+- The app has not been tested with a real screen reader.
+- Windows 10 has not been tested.

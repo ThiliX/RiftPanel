@@ -1,5 +1,4 @@
 import io
-import json
 
 import pytest
 from conftest import image_bytes
@@ -9,7 +8,6 @@ from riftpanel.core.domain.exceptions import InvalidImageError
 from riftpanel.core.infrastructure.cache.lru_cache import LruCache
 from riftpanel.core.infrastructure.cache.thumbnail_cache import ThumbnailDiskCache
 from riftpanel.core.infrastructure.imaging.processor import DecodedImage, PillowImageProcessor
-from riftpanel.core.infrastructure.settings.json_settings import DEFAULTS, JsonSettings
 
 
 def pixels(cost):
@@ -73,15 +71,13 @@ def test_thumbnail_cache_round_trip_and_cleanup(tmp_path):
     assert cache.get("k") is None
 
 
-def test_settings_round_trip_and_bad_values(tmp_path):
-    path = tmp_path / "settings.json"
-    settings = JsonSettings(path)
-    assert settings.set("reading_direction", "rtl") and not settings.set("reading_direction", "rtl")
-    settings.set("sound_volume", 9)
-    settings.save()
-    again = JsonSettings(path)
-    assert again.get("reading_direction") == "rtl" and again.get("sound_volume") == 1.0
-    path.write_text(json.dumps({"page_mode": "sideways", "animation_ms": "x", "other": 1}))
-    assert JsonSettings(path).get("page_mode") == DEFAULTS["page_mode"]
-    path.write_text("{broken")
-    assert JsonSettings(path).get("animation_ms") == DEFAULTS["animation_ms"]
+def test_smaller_cache_limit_drops_old_items():
+    from types import SimpleNamespace
+
+    from riftpanel.core.infrastructure.cache.lru_cache import LruCache
+
+    cache = LruCache(100)
+    for name in "abc":
+        cache.put(name, SimpleNamespace(cost=30))
+    cache.resize(60)
+    assert cache.get("a") is None and cache.get("c") is not None and cache.total_cost == 60

@@ -1,9 +1,36 @@
 # Changelog
 
+## 1.0.0 (unreleased)
+
+- Windows installer and portable ZIP
+- Recorded page-turn sounds that vary from turn to turn
+- Settings for cover size, reduced motion, page memory, saved previews and missing files
+- Better screen reader descriptions
+- The window fits small screens
+- Unexpected errors are logged, and a failed start shows a message
+
+## 0.3.0 (unreleased)
+
+- Zoom and pan
+- Bookmarks with notes, a bookmark ribbon on the page, and a bookmark sound
+- Reading direction for each comic
+- Page turning without animation
+- Home and End keys
+
+## 0.2.0 (unreleased)
+
+- Saved library: bookshelf, comic details, search, status filter, sorting, favorites and collections
+- Page order, removed pages, rotations, cover and details are saved and can be edited later
+- Reading position and completion are saved
+- Importing the same comic twice opens the saved one
+- Moved comics can be found again
+- Settings moved from JSON into the library database (old settings are carried over)
+
 ## 0.1.0 (unreleased)
 
 - App shell, original logo, artwork, icons and sounds
 - Opening folders, CBZ and ZIP files with safety checks and natural page order
 - Reader with draggable page curl, fold fallback, one/two-page modes and right to left
+- Page organizer with drag and drop, rotation, cover choice, undo and comic details
 - Settings saved between runs
 - Automated tests for the core and the interface

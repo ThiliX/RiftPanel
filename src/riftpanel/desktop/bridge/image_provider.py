@@ -1,4 +1,5 @@
-"""Exposes comic pages to QML as image://riftpanel/<page|thumb>/<session>/<index>."""
+"""Exposes comic pages to QML as image://riftpanel/<page|thumb>/<session>/<index>[/<rotation>]
+and library covers as image://riftpanel/cover/<comic id>/<version>."""
 
 from __future__ import annotations
 
@@ -16,10 +17,12 @@ log = logging.getLogger(__name__)
 
 
 def to_qimage(image: DecodedImage) -> QImage:
-    # copy() detaches the pixels from Python-owned memory.
+    # The graphics card takes this format as it is. Converting here, on the image
+    # thread, keeps large pages from stalling the drawing thread. It also copies the
+    # pixels out of Python-owned memory.
     return QImage(
         image.rgba, image.width, image.height, image.width * 4, QImage.Format.Format_RGBA8888
-    ).copy()
+    ).convertToFormat(QImage.Format.Format_RGBA8888_Premultiplied)
 
 
 class PageImageProvider(QQuickImageProvider):
@@ -33,12 +36,19 @@ class PageImageProvider(QQuickImageProvider):
     def requestImage(self, image_id: str, size: QSize, requested: QSize) -> QImage:  # noqa: N802
         """Runs on Qt's image thread. An empty image makes QML show its error state."""
         try:
-            kind, session, index = image_id.split("/")
+            if image_id.startswith("cover/"):
+                return to_qimage(self._loader.cover(int(image_id.split("/")[1])))
+            kind, session, index, *extra = image_id.split("/")
+            rotation = int(extra[0]) if extra else None
             if kind == "thumb":
-                image = self._loader.thumbnail(int(session), int(index))
+                image = self._loader.thumbnail(int(session), int(index), rotation)
             else:
                 image = self._loader.page(
-                    int(session), int(index), max(0, requested.width()), max(0, requested.height())
+                    int(session),
+                    int(index),
+                    max(0, requested.width()),
+                    max(0, requested.height()),
+                    rotation,
                 )
             return to_qimage(image)
         except RiftPanelError as error:

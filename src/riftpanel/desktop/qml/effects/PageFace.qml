@@ -28,6 +28,9 @@ Item {
     onDecodeHeightChanged: reload()
     Component.onCompleted: reload()
 
+    Accessible.role: Accessible.Graphic
+    Accessible.name: "Page " + (page + 1)
+    Accessible.ignored: !visible
     Rectangle { anchors.fill: parent; color: Theme.paper }
     Image {
         id: art
@@ -49,6 +52,15 @@ Item {
         text: art.status === Image.Error
               ? "Page " + (face.page + 1) + " can't be shown. Its file may be missing or damaged."
               : "Loading page " + (face.page + 1) + "…"
+    }
+    // Bookmark ribbon, on the outer edge.
+    Image {
+        visible: face.exists && bookmarks.revision >= 0 && bookmarks.isMarked(face.page)
+        width: parent.height * 0.05; height: width
+        sourceSize: Qt.size(96, 96)
+        x: face.onLeft ? width * 0.5 : parent.width - width * 1.5
+        y: -height * 0.2
+        source: iconPath + "bookmark_full.svg"
     }
     Rectangle { anchors.fill: parent; color: "black"; opacity: face.shade * 0.6; visible: face.shade > 0 }
     // Pages dip into the binding.

@@ -10,20 +10,30 @@ from dataclasses import dataclass
 
 from ...application.ports.page_source import PageSource
 from ...domain.exceptions import RiftPanelError, SourceUnavailableError
-from ...domain.models import Comic
+from ...domain.models import Comic, Page
 from ..cache.lru_cache import LruCache
 from ..cache.thumbnail_cache import ThumbnailDiskCache
+from ..sources.factory import open_source
 from .processor import DecodedImage, PillowImageProcessor
 
 log = logging.getLogger(__name__)
 
 THUMBNAIL_BOX = (240, 360)
+COVER_BOX = (480, 720)
 
 
 @dataclass(frozen=True, slots=True)
 class _OpenComic:
     comic: Comic
     source: PageSource
+
+
+@dataclass(frozen=True, slots=True)
+class CoverRef:
+    """Where a library comic's cover picture comes from."""
+
+    location: str
+    page: Page
 
 
 class PageLoader:
@@ -39,6 +49,7 @@ class PageLoader:
         self._thumbnails = thumbnails
         self._cache: LruCache[DecodedImage] = LruCache(memory_bytes)
         self._open: dict[int, _OpenComic] = {}
+        self._covers: dict[int, CoverRef] = {}
         self._lock = threading.Lock()
         self._next_session = 1
         self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="preload")
@@ -50,6 +61,16 @@ class PageLoader:
             self._next_session += 1
             self._open[session] = _OpenComic(comic, source)
         return session
+
+    def set_memory_limit(self, megabytes: int) -> None:
+        self._cache.resize(megabytes * 1024 * 1024)
+
+    def replace_comic(self, session: int, comic: Comic) -> None:
+        """Swap in an edited page list that reads from the same source."""
+        with self._lock:
+            entry = self._open.get(session)
+            if entry is not None:
+                self._open[session] = _OpenComic(comic, entry.source)
 
     def close(self, session: int) -> None:
         with self._lock:
@@ -66,25 +87,59 @@ class PageLoader:
             raise SourceUnavailableError("This page is no longer open.")
         return entry
 
-    def page(self, session: int, index: int, width: int = 0, height: int = 0) -> DecodedImage:
+    def page(
+        self, session: int, index: int, width: int = 0, height: int = 0, rotation: int | None = None
+    ) -> DecodedImage:
+        """``rotation`` overrides the page's own rotation."""
         entry = self._entry(session, index)
-        key = (session, index, width, height)
+        page = entry.comic.pages[index]
+        turn = page.rotation if rotation is None else rotation
+        # Keyed by file, not position, because pages can be rearranged.
+        key = (session, page.locator, turn, width, height)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        data = entry.source.read(entry.comic.pages[index].locator)
-        image = self._processor.decode(data, width, height)
+        data = entry.source.read(page.locator)
+        image = self._processor.decode(data, width, height, turn)
         self._cache.put(key, image)
         return image
 
-    def thumbnail(self, session: int, index: int) -> DecodedImage:
+    def thumbnail(self, session: int, index: int, rotation: int | None = None) -> DecodedImage:
         entry = self._entry(session, index)
         page = entry.comic.pages[index]
-        key = f"{entry.comic.source_location}|{page.locator}|{page.file_size}|{page.width}x{page.height}"
+        turn = page.rotation if rotation is None else rotation
+        key = "|".join(
+            map(str, (entry.comic.source_location, page.locator, page.file_size, page.width, page.height, turn))
+        )
         cached = self._thumbnails.get(key)
         if cached is not None:
             return cached
-        image = self._processor.decode(entry.source.read(page.locator), *THUMBNAIL_BOX)
+        image = self._processor.decode(entry.source.read(page.locator), *THUMBNAIL_BOX, turn)
+        self._thumbnails.put(key, image)
+        return image
+
+    def set_covers(self, covers: dict[int, CoverRef]) -> None:
+        with self._lock:
+            self._covers = covers
+
+    def cover(self, comic_id: int) -> DecodedImage:
+        """A library cover. Once cached it works even if the comic's files are missing."""
+        with self._lock:
+            ref = self._covers.get(comic_id)
+        if ref is None:
+            raise SourceUnavailableError("This comic has no cover.")
+        page = ref.page
+        # Keyed by content where possible, so relinking a comic keeps its cover.
+        identity = page.checksum or f"{ref.location}|{page.locator}|{page.file_size}"
+        key = f"cover|{identity}|{page.rotation}"
+        cached = self._thumbnails.get(key)
+        if cached is not None:
+            return cached
+        source = open_source(ref.location)
+        try:
+            image = self._processor.decode(source.read(page.locator), *COVER_BOX, page.rotation)
+        finally:
+            source.close()
         self._thumbnails.put(key, image)
         return image
 

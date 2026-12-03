@@ -29,5 +29,13 @@ class EmptyComicError(RiftPanelError):
     """No usable pages were found."""
 
 
+class LibraryError(RiftPanelError):
+    """The library could not be read or changed."""
+
+
+class DuplicateComicError(LibraryError):
+    """The same source is already in the library."""
+
+
 class ImportCancelledError(RiftPanelError):
     """The user cancelled a scan."""

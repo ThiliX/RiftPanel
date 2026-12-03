@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from statistics import median
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -17,6 +18,7 @@ class ReaderViewModel(QObject):
     comicChanged = Signal()
     layoutChanged = Signal()
     spreadChanged = Signal()
+    positionChanged = Signal(int, int, bool)  # comic id, page, reached the end
 
     def __init__(self, loader: PageLoader, settings: SettingsViewModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -24,6 +26,7 @@ class ReaderViewModel(QObject):
         self._settings = settings
         self._comic: Comic | None = None
         self._session = 0
+        self._comic_id = 0
         self._layout_key: tuple = ()
         self._calculator = SpreadCalculator(0)
         self._index = 0
@@ -32,21 +35,36 @@ class ReaderViewModel(QObject):
         settings.changed.connect(self._on_settings)
 
     # -- opening and closing --------------------------------------------------
-    @Slot(int, object)
-    def open(self, session: int, comic: Comic) -> None:
+    def open(self, session: int, comic: Comic, page: int = 0, comic_id: int = 0) -> None:
         self.close()
-        self._session, self._comic, self._index = session, comic, 0
+        self._session, self._comic, self._comic_id = session, comic, comic_id
         self._rebuild()
+        self._index = self._calculator.spread_for_page(page)
         self.comicChanged.emit()
         self.spreadChanged.emit()
+        if len(self._calculator) == 1:
+            self._report_position()
+
+    def _report_position(self) -> None:
+        at_end = self._index >= len(self._calculator) - 1
+        self.positionChanged.emit(self._comic_id, self.first_page, at_end)
 
     @Slot()
     def close(self) -> None:
+        if self._comic is None:
+            return
         if self._session:
             self._loader.close(self._session)
-        self._session, self._comic, self._index = 0, None, 0
+        self._session, self._comic, self._comic_id, self._index = 0, None, 0, 0
         self._rebuild()
         self.comicChanged.emit()
+
+    def set_direction(self, direction: ReadingDirection | None) -> None:
+        """Change the open comic's own reading direction."""
+        if self._comic:
+            self._comic = replace(self._comic, reading_direction=direction)
+            self._on_settings()
+            self.layoutChanged.emit()
 
     def _on_settings(self) -> None:
         if self._key() == self._layout_key:
@@ -59,7 +77,9 @@ class ReaderViewModel(QObject):
 
     def _key(self) -> tuple:
         value = self._settings.value
-        return (value("page_mode"), value("reading_direction"), value("cover_alone"))
+        own = self._comic.reading_direction if self._comic else None
+        direction = own.value if own else value("reading_direction")
+        return (value("page_mode"), direction, value("cover_alone"))
 
     def _rebuild(self) -> None:
         self._layout_key = self._key()
@@ -77,6 +97,15 @@ class ReaderViewModel(QObject):
         spread = self._calculator.spread(self._index)
         return spread.pages[0] if spread else 0
 
+    @property
+    def shown_pages(self) -> tuple[int, ...]:
+        spread = self._calculator.spread(self._index)
+        return tuple(spread.pages) if spread else ()
+
+    def _direction(self) -> str:
+        own = self._comic.reading_direction if self._comic else None
+        return own.value if own else ""
+
     def _page_label(self) -> str:
         spread = self._calculator.spread(self._index)
         if not spread or not self._comic:
@@ -90,13 +119,16 @@ class ReaderViewModel(QObject):
 
     isOpen = Property(bool, lambda self: self._comic is not None, notify=comicChanged)
     title = Property(str, lambda self: self._comic.title if self._comic else "", notify=comicChanged)
+    comicId = Property(int, lambda self: self._comic_id, notify=comicChanged)
     session = Property(int, lambda self: self._session, notify=comicChanged)
+    pageCount = Property(int, lambda self: len(self._comic.pages) if self._comic else 0, notify=comicChanged)
     pageAspect = Property(float, _page_aspect, notify=comicChanged)
     revision = Property(int, lambda self: self._revision, notify=layoutChanged)
     spreadCount = Property(int, lambda self: len(self._calculator), notify=layoutChanged)
     rightToLeft = Property(
         bool, lambda self: self._layout_key[1:2] == ("rtl",), notify=layoutChanged
     )
+    ownDirection = Property(str, _direction, notify=layoutChanged)  # "" follows the default
     singlePage = Property(
         bool, lambda self: self._layout_key[:1] == ("single",), notify=layoutChanged
     )
@@ -119,7 +151,12 @@ class ReaderViewModel(QObject):
         if len(self._calculator) and index != self._index:
             self._index = index
             self.spreadChanged.emit()
+            self._report_position()
             self._preload()
+
+    @Slot(int)
+    def goToPage(self, page: int) -> None:  # noqa: N802
+        self.goToSpread(self._calculator.spread_for_page(page))
 
     @Slot(int)
     def setDecodeHeight(self, height: int) -> None:  # noqa: N802

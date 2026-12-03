@@ -10,7 +10,7 @@ Column {
     signal picked(var value)
     spacing: 8
 
-    Label { text: root.label; color: Theme.textSoft; font.pixelSize: 13 }
+    Label { visible: text !== ""; text: root.label; color: Theme.textSoft; font.pixelSize: 13 }
     Row {
         spacing: 6
         Repeater {

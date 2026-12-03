@@ -46,9 +46,17 @@ class LruCache(Generic[V]):
                 self._cost -= old.cost
             self._items[key] = value
             self._cost += value.cost
-            while self._cost > self._max_cost:
-                _, evicted = self._items.popitem(last=False)
-                self._cost -= evicted.cost
+            self._trim()
+
+    def resize(self, max_cost: int) -> None:
+        with self._lock:
+            self._max_cost = max_cost
+            self._trim()
+
+    def _trim(self) -> None:
+        while self._cost > self._max_cost:
+            _, evicted = self._items.popitem(last=False)
+            self._cost -= evicted.cost
 
     def clear(self) -> None:
         with self._lock:

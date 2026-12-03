@@ -47,6 +47,19 @@ class ThumbnailDiskCache:
         except OSError as error:
             log.warning("Thumbnail not cached: %s", error)
 
+    def size(self) -> int:
+        try:
+            return sum(file.stat().st_size for file in self._directory.glob("*.jpg"))
+        except OSError:
+            return 0
+
+    def clear(self) -> None:
+        for file in self._directory.glob("*.jpg"):
+            try:
+                file.unlink(missing_ok=True)
+            except OSError as error:
+                log.warning("Preview not removed: %s", error)
+
     def cleanup(self) -> None:
         """Delete the least recently used previews until the cache fits its cap."""
         try:

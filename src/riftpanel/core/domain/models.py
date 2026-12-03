@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .enums import SourceType
+from .enums import ReadingDirection, SourceType
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +25,9 @@ class Page:
     width: int
     height: int
     file_size: int
+    rotation: int = 0  # clockwise degrees, applied on display only
+    auto_order: int = 0  # place in the automatic order
+    checksum: str = ""
 
     @property
     def filename(self) -> str:
@@ -32,7 +35,8 @@ class Page:
 
     @property
     def aspect(self) -> float:
-        return self.width / self.height
+        ratio = self.width / self.height
+        return 1 / ratio if self.rotation % 180 else ratio
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,11 +46,33 @@ class SkippedFile:
 
 
 @dataclass(frozen=True, slots=True)
-class Comic:
+class ComicDetails:
     title: str
+    series: str = ""
+    issue_number: str = ""
+    volume: str = ""
+    description: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Comic:
+    details: ComicDetails
     source_type: SourceType
     source_location: str
     pages: tuple[Page, ...]
+    excluded: tuple[Page, ...] = ()  # pages the user left out
+    cover_index: int = 0
+    order_confirmed: bool = False  # a manual order must never be re-sorted
+    reading_direction: ReadingDirection | None = None  # None: use the app's default
+
+    @property
+    def title(self) -> str:
+        return self.details.title
+
+    @property
+    def all_pages(self) -> tuple[Page, ...]:
+        """Every page, including those left out, in automatic order."""
+        return tuple(sorted(self.pages + self.excluded, key=lambda page: page.auto_order))
 
 
 @dataclass(frozen=True, slots=True)

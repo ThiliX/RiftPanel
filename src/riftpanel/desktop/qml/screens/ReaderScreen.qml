@@ -4,6 +4,7 @@ import "../effects"
 
 FocusScope {
     id: screen
+    readonly property alias zoomed: bookView.zoomed
     property bool isFullScreen: false
     property bool pinnedHidden: false
     signal settingsRequested()
@@ -17,7 +18,7 @@ FocusScope {
     Timer {
         id: sleep
         interval: 2600
-        onTriggered: barHover.hovered || footerHover.hovered ? restart() : screen.awake = false
+        onTriggered: barHover.hovered || footerHover.hovered || zoomHover.hovered || marks.opened ? restart() : screen.awake = false
     }
 
     Rectangle {
@@ -36,6 +37,22 @@ FocusScope {
     }
     HoverHandler { onPointChanged: screen.wake() }
 
+    // Keeps controls readable when a zoomed page reaches under them.
+    Rectangle {
+        visible: opacity > 0
+        opacity: screen.controlsShown && bookView.zoomed ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+        width: parent.width; height: 56
+        color: "#E60B1020"
+    }
+    Rectangle {
+        visible: opacity > 0
+        opacity: screen.controlsShown && bookView.zoomed ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+        anchors.bottom: parent.bottom
+        width: parent.width; height: 60
+        color: "#E60B1020"
+    }
     Item {
         id: bar
         HoverHandler { id: barHover }
@@ -46,15 +63,22 @@ FocusScope {
         IconButton { x: 12; anchors.verticalCenter: parent.verticalCenter; iconName: "back"; hint: "Close comic"; onClicked: screen.closeRequested() }
         Label {
             anchors.centerIn: parent
-            width: parent.width - 320
+            width: parent.width - 2 * (tools.width + 24)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: reader.title
             color: Theme.textSoft
         }
         Row {
+            id: tools
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 4
+            IconButton {
+                iconName: bookmarks.here ? "bookmark_full" : "bookmark"
+                hint: bookmarks.here ? "Remove bookmark (B)" : "Add bookmark (B)"
+                onClicked: screen.toggleBookmark()
+            }
+            IconButton { iconName: "list"; hint: "Bookmarks"; onClicked: marks.open() }
             IconButton {
                 iconName: appSettings.soundEnabled ? "sound" : "mute"
                 hint: appSettings.soundEnabled ? "Turn sound off" : "Turn sound on"
@@ -64,6 +88,31 @@ FocusScope {
             IconButton { iconName: "fullscreen"; hint: screen.isFullScreen ? "Leave full screen (F)" : "Full screen (F)"; onClicked: screen.fullScreenRequested() }
         }
     }
+
+    Row {
+        HoverHandler { id: zoomHover }
+        anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 8 }
+        opacity: screen.controlsShown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+        IconButton { iconName: "minus"; hint: "Zoom out (-)"; enabled: bookView.zoomed; onClicked: bookView.zoomBy(1 / 1.25) }
+        AppButton {
+            visible: bookView.zoomed
+            implicitWidth: 64; implicitHeight: 40
+            text: Math.round(bookView.zoom * 100) + "%"
+            Accessible.name: "Reset zoom"
+            onClicked: bookView.resetZoom()
+        }
+        IconButton { iconName: "plus"; hint: "Zoom in (+)"; enabled: bookView.zoom < bookView.maxZoom; onClicked: bookView.zoomBy(1.25) }
+    }
+    BookmarksPanel {
+        id: marks
+        objectName: "bookmarksPanel"
+        onClosed: if (reader.isOpen) screen.forceActiveFocus()
+        onPagePicked: page => { screen.goToPage(page); close() }
+    }
+    function toggleBookmark() { sounds.play("bookmark"); bookmarks.toggle(); wake() }
+    function goToPage(page) { bookView.cancelTurn(); reader.goToPage(page) }
 
     Row {
         id: footer
@@ -84,7 +133,7 @@ FocusScope {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            Label { width: 160; horizontalAlignment: Text.AlignHCenter; text: reader.pageLabel; font.pixelSize: 13 }
+            Label { width: 160; horizontalAlignment: Text.AlignHCenter; text: reader.pageLabel; Accessible.name: "Page " + reader.pageLabel.replace("/", "of"); font.pixelSize: 13 }
             Rectangle {
                 width: 160; height: 3; radius: 2; color: Theme.surface
                 Rectangle {
@@ -104,11 +153,22 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return
+        if (event.modifiers & Qt.AltModifier) return
+        const zoomKeys = [Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Minus, Qt.Key_0]
+        if (event.modifiers & Qt.ControlModifier && !zoomKeys.includes(event.key)) return
         event.accepted = true
         switch (event.key) {
         case Qt.Key_Right: bookView.turnSide(false); break
         case Qt.Key_Left: bookView.turnSide(true); break
+        case Qt.Key_Home: screen.goToPage(0); break
+        case Qt.Key_End: screen.goToPage(reader.pageCount - 1); break
+        case Qt.Key_Up: bookView.panTo(bookView.panX, bookView.panY + height * 0.2); break
+        case Qt.Key_Down: bookView.panTo(bookView.panX, bookView.panY - height * 0.2); break
+        case Qt.Key_Plus:
+        case Qt.Key_Equal: bookView.zoomBy(1.25); screen.wake(); break
+        case Qt.Key_Minus: bookView.zoomBy(1 / 1.25); screen.wake(); break
+        case Qt.Key_0: bookView.resetZoom(); screen.wake(); break
+        case Qt.Key_B: if (!event.isAutoRepeat) screen.toggleBookmark(); break
         case Qt.Key_F: if (!event.isAutoRepeat) screen.fullScreenRequested(); break
         case Qt.Key_H: screen.pinnedHidden = !screen.pinnedHidden; screen.wake(); break
         case Qt.Key_Escape: screen.isFullScreen ? screen.fullScreenRequested() : screen.closeRequested(); break

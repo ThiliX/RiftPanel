@@ -1,19 +1,12 @@
 import QtQuick
-import QtQuick.Dialogs
 import "../components"
 
 Item {
     id: home
     signal settingsRequested()
+    signal archiveRequested()
+    signal folderRequested()
     readonly property bool wide: width > 900
-
-    FolderDialog { id: folderDialog; title: "Choose a comic folder"; onAccepted: importer.openUrl(selectedFolder) }
-    FileDialog {
-        id: fileDialog
-        title: "Choose a comic archive"
-        nameFilters: ["Comic archives (*.cbz *.zip)"]
-        onAccepted: importer.openUrl(selectedFile)
-    }
 
     Image {
         visible: home.wide
@@ -52,7 +45,7 @@ Item {
         }
         Label {
             width: Math.min(parent.width, 440)
-            text: "Open a comic and turn its pages like the real thing. Choose a folder of images, or a CBZ or ZIP file."
+            text: "Build your comic library and turn pages like the real thing. Start with a folder of images, or a CBZ or ZIP file."
             color: Theme.textSoft
             font.pixelSize: 17
             lineHeight: 1.35
@@ -62,26 +55,10 @@ Item {
             width: parent.width
             spacing: 12
             topPadding: 8
-            AppButton { primary: true; iconName: "archive"; text: "Open CBZ or ZIP"; onClicked: fileDialog.open() }
-            AppButton { iconName: "folder"; text: "Open folder"; onClicked: folderDialog.open() }
+            AppButton { primary: true; iconName: "archive"; text: "Import CBZ or ZIP"; onClicked: home.archiveRequested() }
+            AppButton { iconName: "folder"; text: "Import folder"; onClicked: home.folderRequested() }
         }
         Label { text: "You can also drop a comic onto this window."; color: Theme.textSoft; font.pixelSize: 13 }
-        Rectangle {
-            visible: importer.state === "error"
-            width: Math.min(parent.width, 480)
-            height: message.height + 28
-            radius: Theme.radius
-            color: "#2A1F2E"
-            border.color: "#7F3B52"
-            Label {
-                id: message
-                x: 16; y: 14
-                width: parent.width - 32
-                text: importer.error
-                wrapMode: Text.WordWrap
-                Accessible.role: Accessible.AlertMessage
-            }
-        }
     }
     IconButton {
         anchors { right: parent.right; top: parent.top; margins: 16 }
