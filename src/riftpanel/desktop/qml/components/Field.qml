@@ -9,6 +9,8 @@ Column {
     property int lines: 1
     property int maximum: 200
     signal edited(string value)
+    signal accepted()
+    function focusInput() { input.text = value; input.forceActiveFocus(); input.selectAll() }
     spacing: 6
 
     Label { text: root.label; color: Theme.textSoft; font.pixelSize: 13 }
@@ -34,6 +36,7 @@ Column {
             text: root.lines === 1 ? root.value : ""
             Accessible.name: root.label
             onTextEdited: root.edited(text)
+            onAccepted: root.accepted()
         }
         Flickable {
             visible: root.lines > 1

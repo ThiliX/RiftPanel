@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import replace
@@ -39,7 +40,16 @@ class ImportService:
             try:
                 data = source.read(entry.locator)
                 width, height = self._inspector.inspect(data)
-                pages.append(Page(entry.locator, width, height, len(data)))
+                pages.append(
+                    Page(
+                        entry.locator,
+                        width,
+                        height,
+                        len(data),
+                        auto_order=len(pages),
+                        checksum=hashlib.sha256(data).hexdigest(),
+                    )
+                )
             except RiftPanelError as error:
                 log.warning("Skipped %s: %s", entry.locator, error)
                 skipped.append(SkippedFile(entry.locator, str(error)))
@@ -60,6 +70,7 @@ class ImportService:
             comic,
             details=replace(details, title=details.title.strip() or comic.title),
             pages=arrangement.pages(),
+            excluded=arrangement.excluded(),
             cover_index=arrangement.cover,
             order_confirmed=True,
         )

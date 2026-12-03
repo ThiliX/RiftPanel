@@ -1,4 +1,4 @@
-"""Typed application settings saved as JSON, written atomically."""
+"""Typed application settings stored in the library database."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+
+from ...domain.exceptions import LibraryError
+from ..database.connection import Database
 
 log = logging.getLogger(__name__)
 
@@ -53,19 +56,19 @@ def normalise(key: str, value: Any) -> Any:
     return type(default)(min(high, max(low, float(value))))
 
 
-class JsonSettings:
-    def __init__(self, path: Path) -> None:
-        self._path = path
+class AppSettings:
+    def __init__(self, database: Database, old_file: Path | None = None) -> None:
+        """``old_file`` is the JSON file used by 0.1, read once if nothing is stored."""
+        self._db = database
         self._values = dict(DEFAULTS)
-        try:
-            stored = json.loads(path.read_text("utf-8"))
-        except FileNotFoundError:
-            return
-        except (OSError, ValueError) as error:
-            log.warning("Settings could not be read, using defaults: %s", error)
-            return
-        if not isinstance(stored, dict):
-            return
+        stored: dict[str, Any] = {}
+        for row in database.query("SELECT key, value FROM settings"):
+            try:
+                stored[row["key"]] = json.loads(row["value"])
+            except ValueError:
+                log.warning("Ignored unreadable setting %s", row["key"])
+        if not stored and old_file is not None:
+            stored = self._read_old(old_file)
         for key, value in stored.items():
             if key in DEFAULTS:
                 try:
@@ -73,11 +76,19 @@ class JsonSettings:
                 except (TypeError, ValueError):
                     log.warning("Ignored invalid setting %s", key)
 
+    @staticmethod
+    def _read_old(path: Path) -> dict[str, Any]:
+        try:
+            stored = json.loads(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return stored if isinstance(stored, dict) else {}
+
     def get(self, key: str) -> Any:
         return self._values[key]
 
     def set(self, key: str, value: Any) -> bool:
-        """Store a value. Returns False when nothing changed."""
+        """Change a value. Returns False when nothing changed."""
         value = normalise(key, value)
         if self._values[key] == value:
             return False
@@ -85,10 +96,11 @@ class JsonSettings:
         return True
 
     def save(self) -> None:
-        temporary = self._path.with_suffix(".tmp")
         try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(json.dumps(self._values, indent=2), "utf-8")
-            temporary.replace(self._path)
-        except OSError as error:
+            with self._db.transaction() as tx:
+                tx.executemany(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                    [(key, json.dumps(value)) for key, value in self._values.items()],
+                )
+        except LibraryError as error:
             log.error("Settings could not be saved: %s", error)

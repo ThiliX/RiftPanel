@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from .models import Page
+from .models import Comic, Page
 
 _UNDO_LIMIT = 200
 
@@ -32,6 +32,18 @@ class PageArrangement:
         self._initial = _State(tuple(ArrangedPage(i) for i in range(len(pages))), 0)
         self._state = self._initial
         self._undo: list[_State] = []
+
+    @classmethod
+    def of(cls, comic: Comic) -> PageArrangement:
+        """Continue from a comic's saved order, rotations, left-out pages and cover."""
+        everything = comic.all_pages
+        arrangement = cls(everything)
+        source = {page.locator: i for i, page in enumerate(everything)}
+        arrangement._initial = arrangement._state = _State(
+            tuple(ArrangedPage(source[p.locator], p.rotation) for p in comic.pages),
+            source[comic.pages[comic.cover_index].locator],
+        )
+        return arrangement
 
     # -- reading ---------------------------------------------------------------
     @property
@@ -62,6 +74,10 @@ class PageArrangement:
 
     def pages(self) -> tuple[Page, ...]:
         return tuple(self.page(i) for i in range(len(self.items)))
+
+    def excluded(self) -> tuple[Page, ...]:
+        included = {item.source for item in self.items}
+        return tuple(page for i, page in enumerate(self._pages) if i not in included)
 
     # -- editing: each returns whether anything changed --------------------------
     def move(self, position: int, target: int) -> bool:

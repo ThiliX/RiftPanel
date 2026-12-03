@@ -89,7 +89,7 @@ class OrganizerViewModel(QObject):
 
     def load(self, comic: Comic) -> None:
         self._model.beginResetModel()
-        self._model.arrangement = PageArrangement(comic.pages)
+        self._model.arrangement = PageArrangement.of(comic)
         self._model.endResetModel()
         self.details = self._original_details = comic.details
         self._selected = 0

@@ -6,6 +6,7 @@ Basic.Popup {
     property string heading: ""
     property string message: ""
     property string confirmText: "OK"
+    property string cancelText: "Cancel"
     signal confirmed()
     parent: Basic.Overlay.overlay
     anchors.centerIn: parent
@@ -22,7 +23,7 @@ Basic.Popup {
         Row {
             anchors.right: parent.right
             spacing: 10
-            AppButton { text: "Keep editing"; focus: true; onClicked: dialog.close() }
+            AppButton { text: dialog.cancelText; focus: true; onClicked: dialog.close() }
             AppButton { primary: true; text: dialog.confirmText; onClicked: { dialog.close(); dialog.confirmed() } }
         }
     }

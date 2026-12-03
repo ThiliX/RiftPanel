@@ -34,6 +34,11 @@ def _tokens(text: str) -> tuple[tuple[int, Any], ...]:
     )
 
 
+def natural_text_key(text: str) -> tuple[Any, ...]:
+    """Natural sort key for names shown to people, such as titles."""
+    return _tokens(" ".join(text.split()))
+
+
 def natural_key(locator: str) -> tuple[Any, ...]:
     """Return a total-order sort key for a '/'-separated locator."""
     directories, filename = _split_locator(locator)

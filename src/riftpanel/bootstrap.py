@@ -12,15 +12,22 @@ from PySide6.QtCore import QObject, QUrl
 from PySide6.QtQml import QQmlApplicationEngine
 
 from .core.application.services.import_service import ImportService
+from .core.application.services.library_service import LibraryService
+from .core.domain.exceptions import LibraryError
 from .core.infrastructure.cache.thumbnail_cache import ThumbnailDiskCache
+from .core.infrastructure.database.connection import Database
+from .core.infrastructure.database.sqlite_repository import SqliteComicRepository
 from .core.infrastructure.imaging.page_loader import PageLoader
 from .core.infrastructure.imaging.processor import PillowImageProcessor
-from .core.infrastructure.settings.json_settings import JsonSettings
+from .core.infrastructure.settings.app_settings import AppSettings
 from .desktop.bridge.image_provider import PageImageProvider
 from .desktop.bridge.sound_engine import SoundEngine
 from .desktop.viewmodels.import_viewmodel import ImportViewModel
+from .desktop.viewmodels.library_viewmodel import LibraryViewModel
 from .desktop.viewmodels.reader_viewmodel import ReaderViewModel
 from .desktop.viewmodels.settings_viewmodel import SettingsViewModel
+
+log = logging.getLogger(__name__)
 
 PACKAGE = Path(__file__).resolve().parent
 RESOURCES = PACKAGE / "resources"
@@ -55,14 +62,27 @@ class Application(QObject):
 
     def __init__(self, data: Path, parent: QObject | None = None) -> None:
         super().__init__(parent)
+        warning = ""
+        try:
+            self.database = Database(data / "library.db")
+        except LibraryError as error:
+            # Never touch a file we could not read; run without saving instead.
+            log.exception("Library unavailable")
+            warning = f"{error} Changes you make now will not be saved."
+            self.database = Database(None)
+        library = LibraryService(SqliteComicRepository(self.database))
         processor = PillowImageProcessor()
         self.thumbnails = ThumbnailDiskCache(data / "thumbnails")
         self.loader = PageLoader(processor, self.thumbnails)
-        self.settings = SettingsViewModel(JsonSettings(data / "settings.json"), self)
-        self.importer = ImportViewModel(ImportService(processor), self.loader, self)
+        self.settings = SettingsViewModel(
+            AppSettings(self.database, data / "settings.json"), self
+        )
+        self.importer = ImportViewModel(ImportService(processor), library, self.loader, self)
         self.reader = ReaderViewModel(self.loader, self.settings, self)
         self.sounds = SoundEngine(RESOURCES / "sounds", self.settings, self)
-        self.importer.readRequested.connect(self.reader.open)
+        self.library = LibraryViewModel(library, self.loader, self.reader, warning, self)
+        self.importer.saved.connect(self._on_saved)
+        self.importer.duplicateFound.connect(self.library.show_existing)
 
         self.engine = QQmlApplicationEngine()
         self.engine.addImageProvider("riftpanel", PageImageProvider(self.loader))
@@ -71,10 +91,17 @@ class Application(QObject):
             "appSettings": self.settings,
             "importer": self.importer,
             "reader": self.reader,
+            "library": self.library,
             "sounds": self.sounds,
             "iconPath": QUrl.fromLocalFile(str(RESOURCES / "icons")).toString() + "/",
         }.items():
             context.setContextProperty(name, value)
+
+    def _on_saved(self, comic_id: int, read: bool) -> None:
+        self.library.refresh()
+        self.library.select(comic_id)
+        if read:
+            self.library.read(comic_id)
 
     def load(self) -> bool:
         self.engine.load(QUrl.fromLocalFile(str(PACKAGE / "desktop/qml/Main.qml")))
@@ -82,8 +109,10 @@ class Application(QObject):
 
     def shutdown(self) -> None:
         self.settings.flush()
+        self.library.flush()
         # The window goes first: its bindings and image requests use everything below.
         shiboken6.delete(self.engine)
         self.importer.cancel()
         self.loader.shutdown()
         self.thumbnails.cleanup()
+        self.database.close()

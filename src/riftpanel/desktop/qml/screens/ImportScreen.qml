@@ -11,7 +11,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 64, 420)
         spacing: 18
-        Label { text: "Reading your comic"; font.family: Theme.display; font.pixelSize: 26 }
+        Label { text: importer.editing ? "Opening your comic" : "Reading your comic"; font.family: Theme.display; font.pixelSize: 26 }
         Rectangle {
             width: parent.width; height: 6; radius: 3; color: Theme.surface
             Rectangle {

@@ -17,6 +17,7 @@ class ReaderViewModel(QObject):
     comicChanged = Signal()
     layoutChanged = Signal()
     spreadChanged = Signal()
+    positionChanged = Signal(int, int, bool)  # comic id, page, reached the end
 
     def __init__(self, loader: PageLoader, settings: SettingsViewModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -24,6 +25,7 @@ class ReaderViewModel(QObject):
         self._settings = settings
         self._comic: Comic | None = None
         self._session = 0
+        self._comic_id = 0
         self._layout_key: tuple = ()
         self._calculator = SpreadCalculator(0)
         self._index = 0
@@ -32,19 +34,27 @@ class ReaderViewModel(QObject):
         settings.changed.connect(self._on_settings)
 
     # -- opening and closing --------------------------------------------------
-    @Slot(int, object)
-    def open(self, session: int, comic: Comic) -> None:
+    def open(self, session: int, comic: Comic, page: int = 0, comic_id: int = 0) -> None:
         self.close()
-        self._session, self._comic, self._index = session, comic, 0
+        self._session, self._comic, self._comic_id = session, comic, comic_id
         self._rebuild()
+        self._index = self._calculator.spread_for_page(page)
         self.comicChanged.emit()
         self.spreadChanged.emit()
+        if len(self._calculator) == 1:
+            self._report_position()
+
+    def _report_position(self) -> None:
+        at_end = self._index >= len(self._calculator) - 1
+        self.positionChanged.emit(self._comic_id, self.first_page, at_end)
 
     @Slot()
     def close(self) -> None:
+        if self._comic is None:
+            return
         if self._session:
             self._loader.close(self._session)
-        self._session, self._comic, self._index = 0, None, 0
+        self._session, self._comic, self._comic_id, self._index = 0, None, 0, 0
         self._rebuild()
         self.comicChanged.emit()
 
@@ -119,6 +129,7 @@ class ReaderViewModel(QObject):
         if len(self._calculator) and index != self._index:
             self._index = index
             self.spreadChanged.emit()
+            self._report_position()
             self._preload()
 
     @Slot(int)

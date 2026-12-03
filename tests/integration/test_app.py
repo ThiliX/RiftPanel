@@ -8,7 +8,6 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 
 from riftpanel.bootstrap import Application
-from riftpanel.core.infrastructure.settings.json_settings import JsonSettings
 
 
 def wait(ms):
@@ -51,9 +50,9 @@ class Ui:
         self.app.importer.open_path(str(path))
         wait_until(lambda: self.app.importer.property("state") == "review")
         assert self.screen == "import"
-        self.app.importer.startReading()
-        wait(400)
-        assert self.screen == "reader"
+        self.app.importer.save(True)
+        wait_until(lambda: self.screen == "reader")
+        wait(300)
 
     def key(self, key):
         QTest.keyClick(self.window, key)
@@ -97,7 +96,9 @@ def test_read_folder_with_keyboard(ui, comic_folder):
     ui.key(Qt.Key.Key_Escape)
     assert ui.window.visibility() == QWindow.Visibility.Windowed and ui.screen == "reader"
     ui.key(Qt.Key.Key_Escape)
-    assert ui.screen == "home"
+    assert ui.screen == "details"
+    ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "library"
 
 
 def test_mouse_click_and_drag(ui, make_zip):
@@ -169,7 +170,10 @@ def test_settings_survive_restart(qt, tmp_path):
     ui.app.settings.set_value("reading_direction", "rtl")
     ui.window = None
     ui.app.shutdown()
-    assert JsonSettings(tmp_path / "settings.json").get("reading_direction") == "rtl"
+    again = Ui(tmp_path)
+    assert again.app.settings.value("reading_direction") == "rtl"
+    again.window = None
+    again.app.shutdown()
 
 
 def open_organizer(ui, path):
@@ -216,8 +220,8 @@ def test_organizer_keyboard_and_reading_the_result(ui, comic_folder):
     assert len(sources(organizer)) == 5
     organizer.setProperty("title", "Renamed")
     before = {p: p.read_bytes() for p in comic_folder.iterdir()}
-    ui.app.importer.startReading()
-    wait(400)
+    ui.app.importer.save(True)
+    wait_until(lambda: ui.screen == "reader")
     reader = ui.app.reader
     assert reader.property("title") == "Renamed" and ui.label == "1 / 5"
     comic = reader._comic
@@ -266,3 +270,137 @@ def test_position_box_reset_and_discard_prompt(ui, comic_folder):
     QMetaObject.invokeMethod(screen, "cancel")
     wait(100)
     assert ui.screen == "home"
+
+
+# -- library ---------------------------------------------------------------------
+def add(ui, path):
+    open_organizer(ui, path)
+    ui.app.importer.save(False)
+    wait(150)
+
+
+def test_library_and_progress_survive_restart(qt, tmp_path, comic_folder):
+    ui = Ui(tmp_path / "data")
+    ui.read(comic_folder)
+    ui.turn(1)
+    ui.window = None
+    ui.app.shutdown()  # closed while reading
+
+    again = Ui(tmp_path / "data")
+    assert again.screen == "library" and again.app.library.property("count") == 1
+    again.app.library.read(1)
+    wait_until(lambda: again.screen == "reader")
+    assert again.label == "2–3 / 5"
+    again.window = None
+    again.app.shutdown()
+
+
+def test_progress_is_saved_while_reading(ui, comic_folder):
+    ui.read(comic_folder)
+    ui.turn(1)
+    wait(600)
+    row = ui.app.database.query("SELECT * FROM reading_progress")[0]
+    assert row["current_page_index"] == 1 and not row["completed"]
+    ui.turn(1)
+    wait(600)
+    assert ui.app.database.query("SELECT completed FROM reading_progress")[0]["completed"]
+
+
+def test_importing_twice_shows_the_saved_comic(ui, comic_folder):
+    add(ui, comic_folder)
+    ui.app.library.select(0)
+    ui.app.importer.open_path(str(comic_folder))
+    wait(100)
+    assert ui.screen == "details" and "already" in ui.app.library.property("notice")
+
+
+def test_edit_saved_comic_keeps_manual_order(ui, comic_folder):
+    organizer = open_organizer(ui, comic_folder)
+    organizer.move(0, 2)
+    organizer.remove(4)
+    ui.app.importer.save(False)
+    wait(150)
+    ui.app.importer.edit(1)
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    assert sources(organizer) == [1, 2, 0, 3] and not organizer.hasEdits()
+    organizer.setProperty("title", "Edited")
+    organizer.resetOrder()
+    ui.app.importer.save(False)
+    wait(150)
+    assert ui.screen == "details" and ui.app.library.property("detail")["title"] == "Edited"
+    assert ui.app.library.property("detail")["pages"] == 5
+
+
+def test_search_filter_click_and_favorites(ui, comic_folder, make_zip):
+    add(ui, comic_folder)
+    add(ui, make_zip([("1.png", image_bytes())], "Zebra.cbz"))
+    library = ui.app.library
+    library.select(0)
+    wait(200)
+    assert library.property("count") == 2
+    ui.window.findChild(QObject, "searchField").forceActiveFocus()
+    for key in "zeb":
+        QTest.keyClick(ui.window, key)
+    assert library.property("count") == 1
+    grid = ui.window.findChild(QObject, "comicGrid")
+    at = grid.mapToScene(QPoint(60, 100)).toPoint()
+    wait(200)
+    QTest.mouseClick(ui.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+    wait(200)
+    assert ui.screen == "details" and library.property("detail")["title"] == "Zebra"
+    library.setFavorite(library.property("selectedId"), True)
+    library.setProperty("search", "")
+    library.setProperty("category", "favorites")
+    assert library.property("count") == 1
+    library.setProperty("category", "all")
+    library.setProperty("status", "completed")
+    assert library.property("count") == 0
+
+
+def test_collections(ui, comic_folder):
+    add(ui, comic_folder)
+    library = ui.app.library
+    assert library.addCollection("Mine") and not library.addCollection("mine")
+    assert "already" in library.property("notice")
+    library.setMember(1, True)
+    library.showCollection(1)
+    assert library.property("count") == 1 and library.property("heading") == "Mine"
+    assert library.renameCollection(1, "Ours") and library.property("heading") == "Ours"
+    library.removeCollection(1)
+    assert library.property("category") == "all" and library.property("count") == 1
+
+
+def test_remove_keeps_files(ui, comic_folder):
+    add(ui, comic_folder)
+    ui.app.library.removeSelected()
+    wait(100)
+    assert ui.screen == "home" and len(list(comic_folder.glob("*.png"))) == 5
+
+
+def test_moved_files_can_be_found_again(ui, comic_folder, tmp_path):
+    add(ui, comic_folder)
+    wait(300)
+    moved = comic_folder.rename(tmp_path / "moved")
+    library = ui.app.library
+    library.read(1)
+    wait_until(lambda: not library.property("busy"))
+    assert ui.screen == "details" and library.property("notice")
+    ui.app.importer.edit(1)
+    wait_until(lambda: ui.app.importer.property("state") == "error")
+    ui.app.importer.cancel()
+    library.relink(QUrl.fromLocalFile(str(tmp_path / "data")))
+    wait_until(lambda: not library.property("busy"))
+    assert "same comic" in library.property("notice")
+    library.relink(QUrl.fromLocalFile(str(moved)))
+    wait_until(lambda: not library.property("busy"))
+    library.read(1)
+    wait_until(lambda: ui.screen == "reader")
+
+
+def test_damaged_library_still_starts(qt, tmp_path):
+    (tmp_path / "library.db").write_bytes(b"broken" * 500)
+    ui = Ui(tmp_path)
+    assert "not be saved" in ui.window.findChild(QObject, "noticeText").property("text")
+    ui.window = None
+    ui.app.shutdown()
+    assert (tmp_path / "library.db").read_bytes() == b"broken" * 500

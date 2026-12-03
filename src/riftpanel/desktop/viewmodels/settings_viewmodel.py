@@ -6,7 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from ...core.infrastructure.settings.json_settings import JsonSettings
+from ...core.infrastructure.settings.app_settings import AppSettings
 
 
 def _setting(key: str, kind: type, notify: Signal) -> Property:
@@ -21,7 +21,7 @@ def _setting(key: str, kind: type, notify: Signal) -> Property:
 class SettingsViewModel(QObject):
     changed = Signal()
 
-    def __init__(self, store: JsonSettings, parent: QObject | None = None) -> None:
+    def __init__(self, store: AppSettings, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._store = store
         self._timer = QTimer(self, singleShot=True, interval=400)

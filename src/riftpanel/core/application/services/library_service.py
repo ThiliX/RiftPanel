@@ -1,0 +1,131 @@
+"""Library use cases."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime, timezone
+
+from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
+from ...domain.library import Collection, ComicSummary
+from ...domain.models import Comic
+from ..ports.comic_repository import ComicRepository
+from ..ports.page_source import PageSource
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+class LibraryService:
+    def __init__(self, repository: ComicRepository, clock: Callable[[], str] = utc_now) -> None:
+        self._repository = repository
+        self._clock = clock
+
+    def summaries(self) -> list[ComicSummary]:
+        return self._repository.summaries()
+
+    def get(self, comic_id: int) -> Comic:
+        comic = self._repository.get(comic_id)
+        if comic is None:
+            raise LibraryError("This comic is no longer in your library.")
+        return comic
+
+    def find_by_source(self, location: str) -> int | None:
+        return self._repository.find_by_source(location)
+
+    def add(self, comic: Comic) -> int:
+        if self._repository.find_by_source(comic.source_location) is not None:
+            raise DuplicateComicError("This comic is already in your library.")
+        return self._repository.add(comic, self._clock())
+
+    def update(self, comic_id: int, comic: Comic) -> None:
+        """Save edits, keeping the reader on the same page if it moved."""
+        before = self.get(comic_id)
+        progress = self._repository.progress(comic_id)
+        self._repository.update(comic_id, comic, self._clock())
+        if progress.last_opened_at and before.pages:
+            at = min(progress.current_page, len(before.pages) - 1)
+            locator = before.pages[at].locator
+            places = {page.locator: i for i, page in enumerate(comic.pages)}
+            moved = places.get(locator, min(at, len(comic.pages) - 1))
+            if moved != progress.current_page:
+                self._repository.save_progress(comic_id, replace(progress, current_page=moved))
+
+    def remove(self, comic_id: int) -> None:
+        """Forget a comic. The user's files are never touched."""
+        self._repository.remove(comic_id)
+
+    def set_favorite(self, comic_id: int, favorite: bool) -> None:
+        self._repository.set_favorite(comic_id, favorite)
+
+    def check_same_comic(self, comic: Comic, source: PageSource) -> None:
+        """Raise unless ``source`` holds every page. Reads files, so call off the UI thread."""
+        entries, _ = source.list_entries()
+        present = {entry.locator for entry in entries}
+        missing = sum(page.locator not in present for page in comic.pages)
+        if missing:
+            raise SourceUnavailableError(
+                f"That doesn't look like the same comic: {missing} of its "
+                f"{len(comic.pages)} pages are not there."
+            )
+
+    def relink(self, comic_id: int, source: PageSource) -> None:
+        """Point a comic at the new place its files moved to, after checking it."""
+        owner = self._repository.find_by_source(source.location)
+        if owner not in (None, comic_id):
+            raise DuplicateComicError("Another comic in your library already uses that location.")
+        self._repository.relocate(comic_id, source.location, source.source_type.value, self._clock())
+
+    # -- progress -----------------------------------------------------------
+    def open(self, comic_id: int) -> tuple[Comic, int]:
+        """Record that a comic was opened; returns it and the page to resume at."""
+        comic = self.get(comic_id)
+        progress = replace(self._repository.progress(comic_id), last_opened_at=self._clock())
+        self._repository.save_progress(comic_id, progress)
+        return comic, min(progress.current_page, max(0, len(comic.pages) - 1))
+
+    def save_position(self, comic_id: int, page: int, at_end: bool) -> None:
+        old = self._repository.progress(comic_id)
+        new = replace(old, current_page=page, last_opened_at=old.last_opened_at or self._clock())
+        if at_end and not old.completed:
+            new = replace(new, completed=True, completion_date=self._clock())
+        if new != old:
+            self._repository.save_progress(comic_id, new)
+
+    def set_completed(self, comic_id: int, completed: bool) -> None:
+        old = self._repository.progress(comic_id)
+        self._repository.save_progress(
+            comic_id,
+            replace(old, completed=completed, completion_date=self._clock() if completed else None),
+        )
+
+    def restart(self, comic_id: int) -> None:
+        self._repository.save_progress(
+            comic_id, replace(self._repository.progress(comic_id), current_page=0)
+        )
+
+    # -- collections ----------------------------------------------------------
+    def collections(self) -> list[Collection]:
+        return self._repository.collections()
+
+    def add_collection(self, name: str) -> int:
+        return self._repository.add_collection(self._collection_name(name), self._clock())
+
+    def rename_collection(self, collection_id: int, name: str) -> None:
+        self._repository.rename_collection(collection_id, self._collection_name(name, collection_id))
+
+    def remove_collection(self, collection_id: int) -> None:
+        self._repository.remove_collection(collection_id)
+
+    def set_membership(self, collection_id: int, comic_id: int, member: bool) -> None:
+        self._repository.set_membership(collection_id, comic_id, member)
+
+    def _collection_name(self, name: str, own_id: int | None = None) -> str:
+        name = " ".join(name.split())
+        if not name:
+            raise LibraryError("Give the collection a name.")
+        for other in self._repository.collections():
+            if other.id != own_id and other.name.casefold() == name.casefold():
+                raise LibraryError(f"You already have a collection called {other.name}.")
+        return name

@@ -3,8 +3,8 @@
 | Layer | Folder | Job |
 | --- | --- | --- |
 | Domain | `core/domain` | Page order, spreads, data types. Plain Python. |
-| Application | `core/application` | Use cases (importing) and the interfaces they need. |
-| Infrastructure | `core/infrastructure` | Files, archives, images, caches, settings. |
+| Application | `core/application` | Use cases (importing, library) and the interfaces they need. |
+| Infrastructure | `core/infrastructure` | Files, archives, images, caches, database, settings. |
 | Presentation | `desktop` | View models, QML screens, shaders, sound. |
 
 `bootstrap.py` connects the layers. Nothing in `core` may import Qt, and a test enforces this, so a future web app can reuse it.
@@ -31,9 +31,20 @@ Compiled `.qsb` shaders are committed, so users don't need the shader compiler.
 
 ## Page edits
 
-`PageArrangement` (domain) holds the order, rotations, removed pages, cover and undo history. It refers to pages by their automatic position, so source files are never touched. `OrganizerViewModel` shows it to QML. Starting to read turns it into a comic marked `order_confirmed`, which must never be re-sorted.
+`PageArrangement` (domain) holds the order, rotations, removed pages, cover and undo history. It refers to pages by their automatic position, so source files are never touched. `OrganizerViewModel` shows it to QML. Saving turns it into a comic marked `order_confirmed`, which must never be re-sorted.
 
 The chosen cover is for the library picture; it does not move the page.
+
+## Library
+
+`LibraryService` holds the rules and talks to a `ComicRepository` interface. `SqliteComicRepository` is the only code with library queries. `browse()` in the domain does the filtering and sorting.
+
+- The database is `library.db` in the app data folder. Schema changes are numbered, and an existing library is copied to `library.v<N>.bak` before an upgrade.
+- If the library is damaged, RiftPanel leaves the file alone, starts with a temporary empty library and says that changes will not be saved.
+- Comic files stay where they are. The library stores their location, page list and the checksum of each page.
+- A moved comic is accepted if every saved page is there under the same file name. Page contents are not compared.
+- Covers are read through `PageLoader`, like pages.
+- Opening and finding comics happens on worker threads.
 
 ## Archive safety
 
@@ -41,9 +52,7 @@ Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or dupli
 
 ## Known limits
 
-- Page edits are not saved until milestone 4 adds the database.
 - A wide image holding two pages is shrunk into one page slot.
-- Settings are stored as JSON until SQLite arrives in milestone 4.
-- Reading direction is one app-wide setting until comics are saved in milestone 4.
+- Reading direction is one app-wide setting until milestone 5.
 - In one-page mode, going back plays the forward turn in reverse.
 - The curl is 2.5D with no perspective, and its speed has not been benchmarked.

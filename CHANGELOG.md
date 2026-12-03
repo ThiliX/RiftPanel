@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Saved library: bookshelf, comic details, search, status filter, sorting, favorites and collections
+- Page order, removed pages, rotations, cover and details are saved and can be edited later
+- Reading position and completion are saved
+- Importing the same comic twice opens the saved one
+- Moved comics can be found again
+- Settings moved from JSON into the library database (old settings are carried over)
+
 ## 0.1.0 (unreleased)
 
 - App shell, original logo, artwork, icons and sounds

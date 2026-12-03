@@ -8,3 +8,7 @@ LabeledSlider 1.0 LabeledSlider.qml
 SettingsPanel 1.0 SettingsPanel.qml
 Field 1.0 Field.qml
 ConfirmDialog 1.0 ConfirmDialog.qml
+Select 1.0 Select.qml
+NameDialog 1.0 NameDialog.qml
+ComicCard 1.0 ComicCard.qml
+SideItem 1.0 SideItem.qml

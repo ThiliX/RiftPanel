@@ -16,8 +16,10 @@ Item {
         id: discard
         objectName: "discardDialog"
         heading: "Discard your changes?"
-        message: "Your page order and comic details will be lost. Your original files stay as they are."
+        message: importer.editing ? "Your latest changes will be lost. The comic stays as it was last saved."
+                                    : "Your page order and comic details will be lost. Your original files stay as they are."
         confirmText: "Discard"
+        cancelText: "Keep editing"
         onConfirmed: importer.cancel()
     }
 
@@ -44,7 +46,8 @@ Item {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 10
             C.AppButton { text: "Cancel"; onClicked: screen.cancel() }
-            C.AppButton { primary: true; text: "Start reading"; onClicked: importer.startReading() }
+            C.AppButton { visible: !importer.editing; text: "Add to library"; onClicked: importer.save(false) }
+            C.AppButton { primary: true; text: importer.editing ? "Save changes" : "Add and read"; onClicked: importer.save(!importer.editing) }
         }
     }
 
@@ -53,6 +56,7 @@ Item {
         anchors { left: header.left; top: header.bottom; topMargin: 8 }
         width: header.width
         spacing: 4
+        C.Label { visible: text !== ""; width: parent.width; text: importer.error; color: "#FCA5A5"; wrapMode: Text.WordWrap }
         Repeater {
             model: importer.orderNotes.slice(0, 3)
             C.Label {

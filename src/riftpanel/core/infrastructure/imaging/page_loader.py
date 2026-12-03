@@ -10,20 +10,30 @@ from dataclasses import dataclass
 
 from ...application.ports.page_source import PageSource
 from ...domain.exceptions import RiftPanelError, SourceUnavailableError
-from ...domain.models import Comic
+from ...domain.models import Comic, Page
 from ..cache.lru_cache import LruCache
 from ..cache.thumbnail_cache import ThumbnailDiskCache
+from ..sources.factory import open_source
 from .processor import DecodedImage, PillowImageProcessor
 
 log = logging.getLogger(__name__)
 
 THUMBNAIL_BOX = (240, 360)
+COVER_BOX = (480, 720)
 
 
 @dataclass(frozen=True, slots=True)
 class _OpenComic:
     comic: Comic
     source: PageSource
+
+
+@dataclass(frozen=True, slots=True)
+class CoverRef:
+    """Where a library comic's cover picture comes from."""
+
+    location: str
+    page: Page
 
 
 class PageLoader:
@@ -39,6 +49,7 @@ class PageLoader:
         self._thumbnails = thumbnails
         self._cache: LruCache[DecodedImage] = LruCache(memory_bytes)
         self._open: dict[int, _OpenComic] = {}
+        self._covers: dict[int, CoverRef] = {}
         self._lock = threading.Lock()
         self._next_session = 1
         self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="preload")
@@ -101,6 +112,31 @@ class PageLoader:
         if cached is not None:
             return cached
         image = self._processor.decode(entry.source.read(page.locator), *THUMBNAIL_BOX, turn)
+        self._thumbnails.put(key, image)
+        return image
+
+    def set_covers(self, covers: dict[int, CoverRef]) -> None:
+        with self._lock:
+            self._covers = covers
+
+    def cover(self, comic_id: int) -> DecodedImage:
+        """A library cover. Once cached it works even if the comic's files are missing."""
+        with self._lock:
+            ref = self._covers.get(comic_id)
+        if ref is None:
+            raise SourceUnavailableError("This comic has no cover.")
+        page = ref.page
+        # Keyed by content where possible, so relinking a comic keeps its cover.
+        identity = page.checksum or f"{ref.location}|{page.locator}|{page.file_size}"
+        key = f"cover|{identity}|{page.rotation}"
+        cached = self._thumbnails.get(key)
+        if cached is not None:
+            return cached
+        source = open_source(ref.location)
+        try:
+            image = self._processor.decode(source.read(page.locator), *COVER_BOX, page.rotation)
+        finally:
+            source.close()
         self._thumbnails.put(key, image)
         return image
 

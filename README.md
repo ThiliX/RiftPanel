@@ -6,11 +6,14 @@
 
 RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
 
-> **Status:** version 0.1.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
+> **Status:** version 0.2.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
 
 ## What works today
 
 - Opens image folders, CBZ files and ZIP files (JPG, PNG, WEBP)
+- Saves comics in a library with covers, search, status filter, sorting, favorites and collections
+- Remembers where you stopped, even after closing the app
+- Finds comics again after you move their files
 - Puts pages in the right order (`page2` before `page10`) and points out anything unclear
 - Two-page and one-page reading, left to right or right to left
 - A page organizer: drag pages, rotate or leave them out, pick a cover, undo, and edit comic details
@@ -18,7 +21,7 @@ RiftPanel is a Windows desktop comic reader that feels like holding a real book.
 - Original page-turn, open and close sounds
 - Never changes your comic files, and never unpacks archives to disk
 
-Not built yet: saved library, zoom, bookmarks and saved reading progress. Until the library exists, page edits last only until you close the comic.
+Not built yet: zoom, bookmarks, a reading direction for each comic, and an installer.
 
 ## Screenshots
 
@@ -47,7 +50,8 @@ If your antivirus inspects secure traffic, pip may report a certificate error. S
 | Turn the page | Arrow keys, click a side, drag a page, or the on-screen arrows |
 | Full screen | F |
 | Hide controls | H |
-| Leave full screen or close the comic | Esc |
+| Leave full screen, close the comic, or return to the library | Esc |
+| Choose a comic in the library | Arrow keys, then Enter |
 
 In the page organizer: arrow keys select, Ctrl+arrow moves a page, R rotates, C sets the cover, Delete leaves a page out, Ctrl+Z undoes.
 
