@@ -11,7 +11,15 @@ T.Button {
     Keys.onReturnPressed: clicked()
     background: Rectangle {
         radius: Theme.radius
-        color: control.active ? Theme.surface : (control.hovered ? "#1AFFFFFF" : "transparent")
+        color: control.hovered ? "#1AFFFFFF" : "transparent"
+        gradient: control.active ? glowing : null
+        Gradient {
+            id: glowing
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#803A5BFF" }
+            GradientStop { position: 0.6; color: "#407C4FFF" }
+            GradientStop { position: 1; color: "#00FF4F93" }
+        }
         border.width: control.visualFocus ? 2 : 0
         border.color: Theme.accent2
         Rectangle { visible: control.active; width: 3; height: 18; radius: 2; color: Theme.spark; anchors.verticalCenter: parent.verticalCenter }

@@ -21,7 +21,7 @@ Item {
             anchors { fill: frame; margins: -2 - index * 3 }
             radius: 8 + index * 3
             color: "transparent"
-            border { width: 3; color: card.chosen ? Theme.accent2 : Theme.accent }
+            border { width: 3; color: index < 2 ? Theme.accent2 : index < 4 ? Theme.accent : Theme.magenta }
             opacity: card.hovered || card.chosen ? 0.34 - index * 0.06 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.quick } }
@@ -60,13 +60,13 @@ Item {
             color: "transparent"
             radius: 6
             border.width: card.chosen ? 3 : 1
-            border.color: card.chosen ? Theme.accent2 : (card.hovered ? Theme.accent : "#33FFFFFF")
+            border.color: card.chosen ? Theme.accent2 : (card.hovered ? Theme.accent2 : "#33FFFFFF")
         }
         Rectangle {
             visible: card.favorite
             anchors { left: parent.left; top: parent.top; margins: 8 }
             width: 28; height: 28; radius: 14
-            color: "#CC080B17"
+            color: "#CC060716"
             Image { anchors.centerIn: parent; source: iconPath + "heart_full.svg"; sourceSize: Qt.size(18, 18) }
         }
         Rectangle {
@@ -77,12 +77,11 @@ Item {
             border { width: 1; color: Theme.spark }
             Image { anchors.centerIn: parent; source: iconPath + "check.svg"; sourceSize: Qt.size(18, 18) }
         }
-        Rectangle {
+        ProgressBar {
             visible: card.fraction > 0 && !card.completed
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
-            height: 5; radius: 3
-            color: "#CC080B17"
-            Rectangle { width: parent.width * card.fraction; height: 5; radius: 3; color: Theme.accent }
+            height: 5
+            value: card.fraction
         }
     }
     Column {

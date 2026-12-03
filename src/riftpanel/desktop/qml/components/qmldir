@@ -13,3 +13,4 @@ NameDialog 1.0 NameDialog.qml
 ComicCard 1.0 ComicCard.qml
 SideItem 1.0 SideItem.qml
 BookmarksPanel 1.0 BookmarksPanel.qml
+ProgressBar 1.0 ProgressBar.qml

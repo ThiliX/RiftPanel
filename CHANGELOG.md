@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Recorded sounds for opening and closing a comic
+- New look: purple-blue reality tendrils over a slow galaxy, new colors, and glowing buttons and progress bars
 
 ## 1.1.1 (unreleased)
 

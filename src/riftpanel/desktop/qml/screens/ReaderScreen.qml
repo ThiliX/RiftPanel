@@ -25,8 +25,8 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0; color: "#66080B17" }
-            GradientStop { position: 0.5; color: "#A6080B17" }
+            GradientStop { position: 0; color: "#66060716" }
+            GradientStop { position: 0.5; color: "#A6060716" }
             GradientStop { position: 1; color: "#CC05070F" }
         }
     }
@@ -45,7 +45,7 @@ FocusScope {
         opacity: screen.controlsShown && bookView.zoomed ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
         width: parent.width; height: 56
-        color: "#E6080B17"
+        color: "#E6060716"
     }
     Rectangle {
         visible: opacity > 0
@@ -53,7 +53,7 @@ FocusScope {
         Behavior on opacity { NumberAnimation { duration: 220 } }
         anchors.bottom: parent.bottom
         width: parent.width; height: 60
-        color: "#E6080B17"
+        color: "#E6060716"
     }
     Item {
         id: bar

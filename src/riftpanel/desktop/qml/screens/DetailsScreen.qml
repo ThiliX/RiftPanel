@@ -79,10 +79,7 @@ FocusScope {
                             : screen.comic.started ? "Page " + screen.comic.page + " of " + screen.pages
                             : screen.pageCount + ", not started"
                     }
-                    Rectangle {
-                        width: parent.width; height: 6; radius: 3; color: C.Theme.surface
-                        Rectangle { width: parent.width * (screen.comic.fraction ?? 0); height: 6; radius: 3; color: C.Theme.accent }
-                    }
+                    C.ProgressBar { width: parent.width; value: screen.comic.fraction ?? 0 }
                 }
                 Flow {
                     width: parent.width
