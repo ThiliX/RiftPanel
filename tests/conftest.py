@@ -38,3 +38,11 @@ def make_zip(tmp_path: Path):
         return path
 
     return build
+
+
+@pytest.fixture(autouse=True)
+def no_text_reader(monkeypatch):
+    """Windows' text reader is slow to start, so tests that need text supply their own."""
+    from riftpanel.core.infrastructure.text import page_text
+
+    monkeypatch.setattr(page_text, "read_pages", lambda pictures, cancelled=None: [])

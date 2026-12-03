@@ -19,6 +19,9 @@ class PageSource(Protocol):
     def read(self, locator: str) -> bytes:
         """Return one page's bytes. Must be safe to call from several threads."""
 
+    def read_info(self) -> bytes | None:
+        """The comic's ComicInfo.xml, if it has one of a sensible size."""
+
     def close(self) -> None: ...
 
 

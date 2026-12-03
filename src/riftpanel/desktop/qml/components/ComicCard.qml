@@ -9,6 +9,7 @@ Item {
     required property bool completed
     required property bool favorite
     required property string cover
+    required property int books   // more than one: a whole series
     property bool chosen: false
     property bool hovered: hover.hovered
     HoverHandler { id: hover }
@@ -25,6 +26,22 @@ Item {
             opacity: card.hovered || card.chosen ? 0.34 - index * 0.06 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.quick } }
+        }
+    }
+    // A series shows the edges of the books behind the first one.
+    Repeater {
+        model: card.books > 1 ? Math.min(2, card.books - 1) : 0
+        Rectangle {
+            required property int index
+            z: -index - 1
+            width: frame.width
+            height: frame.height
+            x: (index + 1) * (card.hovered && !Theme.still ? 6 : 4)
+            y: frame.y - (index + 1) * 4
+            Behavior on x { NumberAnimation { duration: Theme.quick } }
+            radius: 6
+            color: index ? "#171433" : "#211C47"
+            border { width: 1; color: "#33FFFFFF" }
         }
     }
     Rectangle {
@@ -76,6 +93,14 @@ Item {
             color: Theme.accentStrong
             border { width: 1; color: Theme.spark }
             Image { anchors.centerIn: parent; source: iconPath + "check.svg"; sourceSize: Qt.size(18, 18) }
+        }
+        Rectangle {
+            visible: card.books > 1
+            anchors { right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: card.fraction > 0 && !card.completed ? 20 : 8 }
+            width: bookCount.implicitWidth + 18; height: 26; radius: 13
+            color: "#E6060716"
+            border { width: 1; color: "#40FFFFFF" }
+            Label { id: bookCount; anchors.centerIn: parent; text: card.books + " books"; font.pixelSize: 13; font.weight: Font.DemiBold }
         }
         ProgressBar {
             visible: card.fraction > 0 && !card.completed

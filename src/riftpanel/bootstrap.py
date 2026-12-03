@@ -15,15 +15,20 @@ from PySide6.QtQml import QQmlApplicationEngine
 from .core.application.services.import_service import ImportService
 from .core.application.services.library_service import LibraryService
 from .core.domain.exceptions import LibraryError
+from .core.infrastructure.cache.credits_store import CreditsStore
 from .core.infrastructure.cache.thumbnail_cache import ThumbnailDiskCache
 from .core.infrastructure.database.connection import Database
 from .core.infrastructure.database.sqlite_repository import SqliteComicRepository
 from .core.infrastructure.imaging.page_loader import PageLoader
 from .core.infrastructure.imaging.processor import PillowImageProcessor
+from .core.infrastructure.text.page_analysis import PageAnalyzer
 from .core.infrastructure.settings.app_settings import AppSettings
 from .desktop.bridge.image_provider import PageImageProvider
 from .desktop.bridge.sound_engine import SoundEngine
 from .desktop.viewmodels.bookmarks_viewmodel import BookmarksViewModel
+from .desktop.viewmodels.check_viewmodel import CheckViewModel
+from .desktop.viewmodels.credits_viewmodel import CreditsViewModel
+from .desktop.viewmodels.extras_viewmodel import ExtrasViewModel
 from .desktop.viewmodels.import_viewmodel import ImportViewModel
 from .desktop.viewmodels.library_viewmodel import LibraryViewModel
 from .desktop.viewmodels.maintenance_viewmodel import MaintenanceViewModel
@@ -81,16 +86,24 @@ class Application(QObject):
         self.settings = SettingsViewModel(
             AppSettings(self.database, data / "settings.json"), self
         )
-        self.importer = ImportViewModel(ImportService(processor), library, self.loader, self)
+        analyzer = PageAnalyzer(data / "pages", processor)
+        backs = CreditsStore(data / "backs.json")
+        self.importer = ImportViewModel(ImportService(processor), library, self.loader, backs, self)
+        self.extras = ExtrasViewModel(self.importer, analyzer, self)
         self.reader = ReaderViewModel(self.loader, self.settings, self)
         self.sounds = SoundEngine(RESOURCES / "sounds", self.settings, self)
         self.library = LibraryViewModel(library, self.loader, self.reader, warning, self)
+        self.credits = CreditsViewModel(
+            library, self.library, CreditsStore(data / "credits.json"), analyzer, self
+        )
+        self.check = CheckViewModel(library, self.library, analyzer, backs, self)
         self.bookmarks = BookmarksViewModel(library, self.reader, self)
         self.bookmarks.failed.connect(self.library.notify)
         self.maintenance = MaintenanceViewModel(
             library, self.loader, self.thumbnails, self.settings, self
         )
         self.importer.saved.connect(self._on_saved)
+        self.importer.separated.connect(self._on_separated)
         self.importer.duplicateFound.connect(self.library.show_existing)
 
         self.engine = QQmlApplicationEngine()
@@ -101,6 +114,9 @@ class Application(QObject):
             "importer": self.importer,
             "reader": self.reader,
             "library": self.library,
+            "extras": self.extras,
+            "check": self.check,
+            "credits": self.credits,
             "bookmarks": self.bookmarks,
             "maintenance": self.maintenance,
             "sounds": self.sounds,
@@ -114,6 +130,11 @@ class Application(QObject):
         if read:
             self.library.read(comic_id)
 
+    def _on_separated(self, first: int, read: bool) -> None:
+        self.library.show_split(first)
+        if read:
+            self.library.read(first)
+
     def load(self) -> bool:
         self.engine.load(QUrl.fromLocalFile(str(PACKAGE / "desktop/qml/Main.qml")))
         return bool(self.engine.rootObjects())
@@ -124,6 +145,9 @@ class Application(QObject):
         # The window goes first: its bindings and image requests use everything below.
         shiboken6.delete(self.engine)
         self.importer.cancel()
+        self.credits.shutdown()
+        self.extras.shutdown()
+        self.check.shutdown()
         self.loader.shutdown()
         self.thumbnails.cleanup()
         self.database.close()

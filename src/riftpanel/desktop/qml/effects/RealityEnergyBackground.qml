@@ -7,7 +7,6 @@ Item {
     property real strength: 1     // set by the screen being shown
     property real spread: 1
     property bool paused: false   // e.g. while a page turns
-    property point pointer: Qt.point(0, 0)   // -1..1, for parallax
 
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
                                 && GraphicsInfo.api !== GraphicsInfo.Unknown
@@ -30,7 +29,7 @@ Item {
     Behavior on spread { enabled: !Theme.still; NumberAnimation { duration: 900; easing.type: Easing.InOutQuad } }
     Component.onCompleted: if (!Theme.still) wake.start()
     NumberAnimation { id: wake; target: root; property: "activation"; from: 0; to: 1; duration: 2600; easing.type: Easing.OutCubic }
-    NumberAnimation { id: wave; target: root; property: "ripple"; from: 1; to: 0; duration: 1100; easing.type: Easing.OutQuad }
+    NumberAnimation { id: wave; target: root; property: "ripple"; from: 1; to: 0; duration: 1300 }
     // Slow movement does not need more than 30 pictures a second.
     Timer {
         interval: 33
@@ -56,8 +55,6 @@ Item {
         active: root.shown
         sourceComponent: ShaderEffect {
             readonly property vector2d resolution: Qt.vector2d(width, height)
-            property vector2d parallax: appSettings.energyParallax && !Theme.still
-                ? Qt.vector2d(root.pointer.x, root.pointer.y) : Qt.vector2d(0, 0)
             readonly property vector2d rippleCenter: Qt.vector2d(root.rippleCenter.x, root.rippleCenter.y)
             readonly property real time: root.clock
             readonly property real energy: root.strength * appSettings.energyIntensity

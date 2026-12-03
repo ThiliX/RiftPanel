@@ -158,13 +158,6 @@ Basic.Drawer {
             }
             Toggle {
                 width: parent.width
-                text: "Background follows the mouse"
-                enabled: appSettings.energyEnabled && !appSettings.reduceMotion
-                checked: appSettings.energyParallax
-                onToggled: appSettings.energyParallax = checked
-            }
-            Toggle {
-                width: parent.width
                 text: "Reduce motion"
                 checked: appSettings.reduceMotion
                 onToggled: appSettings.reduceMotion = checked

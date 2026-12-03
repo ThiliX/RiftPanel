@@ -37,6 +37,7 @@ class Ui:
         self.app.engine.warnings.connect(lambda ws: self.warnings.extend(w.toString() for w in ws))
         assert self.app.load()
         self.window = self.app.engine.rootObjects()[0]
+        self.window.setProperty("atHome", False)  # most tests start from the shelf
         self.app.settings.set_value("animation_ms", 250)
         self.app.settings.set_value("sound_enabled", False)
         self.window.resize(1280, 800)  # the test screen is smaller
@@ -524,6 +525,8 @@ def test_missing_files_are_listed(ui, comic_folder, tmp_path):
     job.checkFiles()
     wait_until(lambda: not job.property("busy"))
     assert "in place" in job.property("result")
+    wait_until(lambda: not ui.app.check._busy)  # it reads the pages in the background
+    wait(300)
     comic_folder.rename(tmp_path / "elsewhere")
     job.checkFiles()
     wait_until(lambda: not job.property("busy"))
@@ -587,3 +590,231 @@ def test_screens_end_fully_visible(ui, comic_folder):
     wait(500)
     screens = ui.window.findChild(QObject, "libraryScreen").parentItem()
     assert screens.property("opacity") == 1 and screens.property("scale") == 1
+
+
+def test_book_page_flips_and_opens_at_the_cover(ui, comic_folder, make_zip):
+    ui.app.settings.set_value("cover_alone", False)
+    add(ui, comic_folder)
+    assert ui.app.library.property("detail")["back"] == ""  # none in the files, so one is made
+    ui.app.importer.edit(1)
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    ui.app.importer.property("organizer").setBack(4)
+    ui.app.importer.save(False)
+    assert "/back/" in ui.app.library.property("detail")["back"]
+    assert ui.app.loader.cover(1, back=True).width > 0
+    wait_until(lambda: ui.screen == "details")
+    wait(1200)
+    ui.app.library._service.save_position(1, 3, False)
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "flipButton"), "clicked")
+    wait(900)
+    assert ui.window.findChild(QObject, "detailsScreen").property("flip") == 180
+    QTest.mouseClick(ui.window, Qt.LeftButton, Qt.NoModifier, QPoint(300, 300))
+    wait_until(lambda: ui.screen == "reader")
+    assert ui.label == "1 / 5"
+    ui.app.reader.close()
+    assert ui.app.library._service.open(1)[1] == 3
+    ui.app.library.read(1)
+    wait_until(lambda: ui.screen == "reader")
+    assert ui.label == "3–4 / 5"
+    ui.app.reader.close()
+    add(ui, make_zip([("1.png", image_bytes())], "One.cbz"))
+    assert ui.app.library.property("detail")["back"] == ""
+
+
+def test_book_glides_between_cover_and_spread(ui, comic_folder):
+    ui.read(comic_folder)
+    wait(1200)
+    body = next(c for c in ui.book.childItems() if c.property("restShift") is not None)
+    for delta in (1, -1):
+        seen = [body.property("shift")]
+        QMetaObject.invokeMethod(ui.book, "turn", Q_ARG("QVariant", delta))
+        for _ in range(60):
+            wait(8)
+            seen.append(body.property("shift"))
+        whole = abs(seen[-1] - seen[0])
+        assert whole > 50
+        assert sum(abs(b - a) > 0 for a, b in zip(seen, seen[1:])) > 3  # several steps, no jump
+        assert max(abs(b - a) for a, b in zip(seen, seen[1:])) < whole * 0.6
+
+
+def test_bookmark_ribbon_returns_to_the_saved_place(ui, tmp_path):
+    folder = tmp_path / "Long"
+    folder.mkdir()
+    for n in range(12):
+        (folder / f"{n:02}.png").write_bytes(image_bytes())
+    add(ui, folder)
+    library = ui.app.library
+    library._service.save_position(1, 7, False)
+    library.refresh()
+    wait(300)
+    assert ui.window.findChild(QObject, "detailsRibbon").property("visible")
+    library.readCover(1)
+    wait_until(lambda: ui.screen == "reader")
+    wait(1000)
+    ui.turn(1)  # looking around keeps the bookmark
+    wait(600)
+    library.flush()
+    assert library._service.open(1)[1] == 7
+    ui.turn(-1)
+    ribbon = ui.window.findChild(QObject, "readerRibbon")
+    wait_until(lambda: ribbon.property("visible"))
+    QMetaObject.invokeMethod(ribbon, "clicked")
+    wait_until(lambda: ui.label == "8–9 / 12")
+    wait(300)
+    ui.turn(1)
+    assert ui.label == "10–11 / 12"
+    ui.turn(-1)
+    assert ui.label == "8–9 / 12"
+    QMetaObject.invokeMethod(ui.window, "closeComic")
+    wait_until(lambda: ui.screen == "details")
+
+
+def test_credits_are_shown_and_can_be_corrected(ui, comic_folder):
+    (comic_folder / "ComicInfo.xml").write_text("<ComicInfo><Writer>Jane Doe</Writer></ComicInfo>")
+    add(ui, comic_folder)
+    credits = ui.app.credits
+    wait_until(lambda: credits.property("items"))
+    assert credits.property("items") == [{"role": "Writer", "names": "Jane Doe"}]
+    credits.save("Writer: Al Fox")
+    ui.app.library.select(0)
+    ui.app.library.select(1)
+    assert credits.property("text") == "Writer: Al Fox"
+
+
+def test_extra_pages_are_reviewed_and_left_out(ui, comic_folder):
+    (comic_folder / "zWater.png").write_bytes(image_bytes(color="red"))
+    for n, name in enumerate((1, 2, 3, 10, 11)):
+        (comic_folder / f"page{name}.png").write_bytes(image_bytes(color=(n * 30, 0, 90)))
+    ui.app.importer.open_path(str(comic_folder))
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    wait(400)
+    extras, organizer = ui.app.extras, ui.app.importer.property("organizer")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "findExtras"), "clicked")
+    wait_until(lambda: extras.property("state") == "done")
+    dialog = ui.window.findChild(QObject, "extrasDialog")
+    wait_until(lambda: dialog.property("opened"))
+    source = extras.property("pages")[-1]["source"]
+    chosen = extras.property("chosen")
+    extras.toggle(source)
+    assert extras.property("chosen") == chosen - 1
+    extras.toggle(source)
+    before = organizer.property("count")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "leaveOutButton"), "clicked")
+    wait(400)
+    assert organizer.property("count") == before - chosen and extras.property("count") == 0
+    organizer.undo()
+    assert organizer.property("count") == before and extras.property("count") == chosen
+    ui.app.importer.cancel()
+    assert extras.property("state") == "idle"
+
+
+def _books(make_zip, count=3):
+    return make_zip(
+        [(f"Set/Bat {b:03}/{n}.png", image_bytes(color=(b * 60, n * 20, 9))) for b in range(1, count + 1) for n in range(9)],
+        "Bat set.zip",
+    )
+
+
+def test_books_in_one_file_become_a_series(ui, make_zip):
+    path = _books(make_zip)
+    ui.app.importer.open_path(str(path))
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    assert ui.app.importer.property("books") == 3 and ui.app.importer.property("separate")
+    ui.app.importer.save(False)
+    lib = ui.app.library
+    wait_until(lambda: ui.screen == "library")
+    assert lib.property("inSeries") and lib.property("heading") == "Bat"
+    assert [i.title for i in lib._model.comics] == ["Bat 1", "Bat 2", "Bat 3"]
+    wait(300)
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "seriesBack"), "clicked")
+    wait(100)
+    (item,) = lib._model.comics
+    assert item.title == "Bat" and len(item.books) == 3 and item.comic.title == "Bat 1"
+    # opening the series, then its second book, reads only that book
+    ui.window.findChild(QObject, "comicGrid").forceActiveFocus()
+    ui.key(Qt.Key.Key_Return)
+    assert lib.property("inSeries") and lib.property("count") == 3
+    second = lib._model.comics[1].comic.id
+    lib.select(second)
+    wait_until(lambda: ui.screen == "details")
+    assert lib.property("detail")["location"].endswith("Bat set.zip") and lib.property("detail")["books"] == 0
+    lib.read(second)
+    wait_until(lambda: ui.screen == "reader")
+    assert ui.app.reader.property("pageCount") == 9
+    ui.app.reader.close()
+    wait(300)
+    # the same file is not added twice, and one book can be edited
+    ui.app.importer.open_path(str(path))
+    assert "already" in lib.property("notice")
+    ui.app.importer.edit(second)
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    assert ui.app.importer.property("books") == 0
+    ui.app.importer.save(False)
+    lib.select(0)
+    wait(100)
+    assert lib.property("inSeries")
+    lib.setProperty("category", "reading")
+    assert [i.title for i in lib._model.comics] == ["Bat 2"]
+
+
+def test_separating_a_comic_keeps_its_place(ui, make_zip):
+    ui.app.importer.open_path(str(_books(make_zip)))
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    ui.app.importer.setProperty("separate", False)
+    ui.app.importer.save(False)
+    lib, service = ui.app.library, ui.app.library._service
+    whole = lib.property("selectedId")
+    assert lib.property("detail")["books"] == 3 and lib.property("detail")["pages"] == 27
+    service.open(whole)
+    service.save_position(whole, 12, False)
+    service.toggle_bookmark(whole, [10])
+    service.set_favorite(whole, True)
+    lib.splitSelected()
+    books = [i.comic for i in lib._model.comics]
+    assert [b.page_count for b in books] == [9, 9, 9] and all(b.favorite for b in books)
+    assert [b.progress.completed for b in books] == [True, False, False]
+    assert books[1].progress.current_page == 3 and books[2].progress.last_opened_at is None
+    assert [m.page for m in service.bookmarks(books[1].id)] == [1]
+    assert all(b.cover is not None for b in books) and whole not in [b.id for b in books]
+
+
+def test_home_page(ui, make_zip, comic_folder):
+    ui.read(comic_folder)
+    ui.turn(1)
+    ui.app.reader.close()
+    ui.app.importer.open_path(str(_books(make_zip)))
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    ui.window.setProperty("atHome", True)
+    ui.app.importer.save(False)
+    lib = ui.app.library
+    assert ui.screen == "library" and lib.property("inSeries")  # the new series, not home
+    wait(300)
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "homeItem"), "clicked")
+    wait(400)
+    assert ui.screen == "start" and not lib.property("inSeries")
+    title = ui.window.findChild(QObject, "startTitle")
+    assert title.property("text") == "My Comic"
+    ui.key(Qt.Key.Key_Right)
+    assert title.property("text") == "Bat 1"
+    hero = ui.window.findChild(QObject, "startHero")
+    assert hero.property("shown") == ui.app.library.property("home")[1]["id"]
+    ui.key(Qt.Key.Key_Return)
+    assert ui.screen == "details" and lib.property("detail")["title"] == "Bat 1"
+    ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "start" and title.property("text") == "Bat 1"
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "startRead"), "clicked")
+    wait_until(lambda: ui.screen == "reader")
+    wait(300)
+    assert ui.app.reader.property("title") == "Bat 1"
+    ui.app.reader.close()
+    lib.select(0)
+    wait(100)
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "allComics"), "clicked")
+    wait(100)
+    assert ui.screen == "library" and lib.property("count") == 2
+    ui.window.findChild(QObject, "comicGrid").forceActiveFocus()
+    ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "start"
+    ui.window.resize(660, 500)
+    wait(200)
+    assert ui.window.findChild(QObject, "allComics").property("visible")

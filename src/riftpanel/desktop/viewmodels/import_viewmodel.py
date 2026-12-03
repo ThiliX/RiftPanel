@@ -12,8 +12,10 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from ...core.application.ports.page_source import PageSource
 from ...core.application.services.import_service import ImportService
 from ...core.application.services.library_service import LibraryService
+from ...core.domain.books import find_books, split_location
 from ...core.domain.exceptions import ImportCancelledError, RiftPanelError
 from ...core.domain.models import Comic, ImportProposal
+from ...core.infrastructure.cache.credits_store import CreditsStore
 from ...core.infrastructure.imaging.page_loader import PageLoader
 from ...core.infrastructure.sources.factory import open_source
 from .organizer_viewmodel import OrganizerViewModel
@@ -25,6 +27,7 @@ class ImportViewModel(QObject):
     stateChanged = Signal()
     progressChanged = Signal()
     saved = Signal(int, bool)  # comic id, read it now
+    separated = Signal(int, bool)  # the first book's id, read it now
     duplicateFound = Signal(int)
 
     # Worker thread -> UI thread. The first argument identifies the scan.
@@ -37,6 +40,7 @@ class ImportViewModel(QObject):
         service: ImportService,
         library: LibraryService,
         loader: PageLoader,
+        backs: CreditsStore,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -44,6 +48,7 @@ class ImportViewModel(QObject):
         self._editing_id = 0
         self._service = service
         self._loader = loader
+        self._backs = backs
         self._state = "idle"
         self._error = ""
         self._done = self._total = 0
@@ -51,6 +56,8 @@ class ImportViewModel(QObject):
         self._cancel = threading.Event()
         self._proposal: ImportProposal | None = None
         self._session = 0
+        self._books = 0  # how many books the pages hold, if more than one
+        self._separate = False
         self._organizer = OrganizerViewModel(self)
         self._progressed.connect(self._on_progress)
         self._succeeded.connect(self._on_success)
@@ -60,6 +67,10 @@ class ImportViewModel(QObject):
     def _set_state(self, state: str, error: str = "") -> None:
         self._state, self._error = state, error
         self.stateChanged.emit()
+
+    @property
+    def comic(self) -> Comic | None:
+        return self._comic
 
     @property
     def _comic(self) -> Comic | None:
@@ -72,6 +83,13 @@ class ImportViewModel(QObject):
     total = Property(int, lambda self: self._total, notify=progressChanged)
     session = Property(int, lambda self: self._session, notify=stateChanged)
     organizer = Property(QObject, lambda self: self._organizer, constant=True)
+    def _set_separate(self, separate: bool) -> None:
+        if separate != self._separate:
+            self._separate = separate
+            self.stateChanged.emit()
+
+    books = Property(int, lambda self: self._books, notify=stateChanged)
+    separate = Property(bool, lambda self: self._separate, _set_separate, notify=stateChanged)
     title = Property(str, lambda self: self._comic.title if self._comic else "", notify=stateChanged)
     orderNotes = Property(
         "QStringList",
@@ -102,7 +120,7 @@ class ImportViewModel(QObject):
         if existing is not None:
             self.duplicateFound.emit(existing)
             return
-        self._start(Path(path), None)
+        self._start(path, None)
 
     @Slot(int)
     def edit(self, comic_id: int) -> None:
@@ -114,9 +132,9 @@ class ImportViewModel(QObject):
             self._set_state("error", str(error))
             return
         self._editing_id = comic_id
-        self._start(Path(comic.source_location), comic)
+        self._start(comic.source_location, comic)
 
-    def _start(self, path: Path, saved: Comic | None) -> None:
+    def _start(self, path: str, saved: Comic | None) -> None:
         self._cancel = threading.Event()
         self._done = self._total = 0
         self.progressChanged.emit()
@@ -134,6 +152,7 @@ class ImportViewModel(QObject):
             self._loader.close(self._session)
         self._session = 0
         self._proposal = None
+        self._books, self._separate = 0, False
         self._editing_id = 0
         self._set_state("idle")
 
@@ -151,14 +170,20 @@ class ImportViewModel(QObject):
                 self._library.update(comic_id, comic)
             else:
                 comic_id = self._library.add(comic)
+                self._editing_id = comic_id  # so a second try updates it
+            split = self._separate and self._books > 1
+            if split:
+                comic_id = self._library.split(comic_id, comic.details.series)[0]
         except RiftPanelError as error:
             self._set_state("review", str(error))
             return
+        if (self._backs.get(comic) or "") != self._organizer.back:
+            self._backs.put(comic, self._organizer.back)
         self.cancel()
-        self.saved.emit(comic_id, read)
+        (self.separated if split else self.saved).emit(comic_id, read)
 
     # -- worker thread ---------------------------------------------------------
-    def _scan(self, scan_id: int, path: Path, cancel: threading.Event, saved: Comic | None) -> None:
+    def _scan(self, scan_id: int, path: str, cancel: threading.Event, saved: Comic | None) -> None:
         source: PageSource | None = None
         try:
             source = open_source(path)
@@ -194,10 +219,13 @@ class ImportViewModel(QObject):
             source.close()
             return
         self._proposal = proposal
+        inside = split_location(proposal.comic.source_location)[1]
+        self._books = 0 if inside else len(find_books(proposal.comic.all_pages))
+        self._separate = self._books > 1 and not self._editing_id
         # The organizer refers to pages by automatic position, left-out ones included.
         everything = replace(proposal.comic, pages=proposal.comic.all_pages, excluded=())
         self._session = self._loader.open(everything, source)
-        self._organizer.load(proposal.comic)
+        self._organizer.load(proposal.comic, self._backs.get(proposal.comic) or "")
         self._set_state("review")
 
     @Slot(int, str)

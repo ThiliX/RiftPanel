@@ -98,6 +98,14 @@ class PageArrangement:
         cover = items[0].source if removed.source == self._state.cover else self._state.cover
         return self._apply(items, cover)
 
+    def remove_sources(self, sources: set[int]) -> bool:
+        """Leave several pages out in one step. At least one page always stays."""
+        items = [item for item in self.items if item.source not in sources]
+        if not items:
+            return False
+        cover = self._state.cover if any(i.source == self._state.cover for i in items) else items[0].source
+        return self._apply(items, cover)
+
     def rotate(self, position: int, degrees: int = 90) -> bool:
         if not self._valid(position) or degrees % 90:
             return False

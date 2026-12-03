@@ -6,6 +6,23 @@ FocusScope {
     id: screen
     readonly property alias turning: bookView.turning
     readonly property alias zoomed: bookView.zoomed
+    readonly property bool opensToSpread: !reader.singlePage && reader.pageAt(reader.spreadIndex, "left") >= 0
+                                          && reader.pageAt(reader.spreadIndex, "right") >= 0
+    // Where the closed book sits: beside the spine, or in the middle for one page.
+    function bookRect(spread) {
+        const w = bookView.pageWidth, h = bookView.pageHeight
+        const x = !spread ? (width - w) / 2 : reader.rightToLeft ? width / 2 - w : width / 2
+        return Qt.rect(x, (height - h) / 2, w, h)
+    }
+    // Where the book was, kept after the comic closes.
+    property var lastLayout: ({ spread: false, atCover: true, rect: Qt.rect(0, 0, 0, 0), rtl: false })
+    function showPagesIn(flight) {
+        const left = reader.pageAt(reader.spreadIndex, "left"), right = reader.pageAt(reader.spreadIndex, "right")
+        const spread = opensToSpread
+        lastLayout = { spread: spread, atCover: !spread && Math.max(left, right) === 0,
+                       rect: bookRect(spread), rtl: reader.rightToLeft }
+        flight.setPages(left, right, reader.session, bookView.decodeHeight || bookView.wantedDecode)
+    }
     property bool isFullScreen: false
     property bool pinnedHidden: false
     signal settingsRequested()

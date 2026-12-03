@@ -25,8 +25,21 @@ from ...core.application.ports.page_source import PageSource
 from ...core.application.services.library_service import LibraryService
 from ...core.domain.enums import ReadingDirection
 from ...core.domain.exceptions import LibraryError, RiftPanelError
-from ...core.domain.library import Category, ComicSummary, SortBy, Status, browse
-from ...core.domain.models import Comic
+from ...core.domain.books import find_books, split_location
+from ...core.domain.library import (
+    Category,
+    ComicSummary,
+    ShelfItem,
+    Reason,
+    SortBy,
+    Status,
+    browse,
+    in_series,
+    picks,
+    series_key,
+    stack,
+)
+from ...core.domain.models import Comic, Page
 from ...core.infrastructure.imaging.page_loader import CoverRef, PageLoader
 from ...core.infrastructure.sources.factory import open_source
 from .reader_viewmodel import ReaderViewModel
@@ -49,14 +62,15 @@ def friendly_date(text: str | None) -> str:
     return f"{moment.day} {moment:%b %Y}"
 
 
-_FIELDS: dict[bytes, Callable[[ComicSummary], object]] = {
-    b"comicId": lambda c: c.id,
-    b"title": lambda c: c.title,
-    b"issue": lambda c: c.issue_number,
-    b"fraction": lambda c: c.fraction,
-    b"completed": lambda c: c.progress.completed,
-    b"favorite": lambda c: c.favorite,
-    b"cover": cover_url,
+_FIELDS: dict[bytes, Callable[[ShelfItem], object]] = {
+    b"comicId": lambda i: i.comic.id,
+    b"title": lambda i: i.title,
+    b"issue": lambda i: "" if i.books else i.comic.issue_number,
+    b"fraction": lambda i: sum(c.fraction for c in i.books or (i.comic,)) / (len(i.books) or 1),
+    b"completed": lambda i: all(c.progress.completed for c in i.books or (i.comic,)),
+    b"favorite": lambda i: all(c.favorite for c in i.books or (i.comic,)),
+    b"cover": lambda i: cover_url(i.comic),
+    b"books": lambda i: len(i.books),
 }
 _ROLES = {Qt.ItemDataRole.UserRole + i: name for i, name in enumerate(_FIELDS, start=1)}
 
@@ -64,7 +78,7 @@ _ROLES = {Qt.ItemDataRole.UserRole + i: name for i, name in enumerate(_FIELDS, s
 class ComicListModel(QAbstractListModel):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self.comics: list[ComicSummary] = []
+        self.comics: list[ShelfItem] = []
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: N802, B008
         return 0 if parent.isValid() else len(self.comics)
@@ -76,8 +90,8 @@ class ComicListModel(QAbstractListModel):
         field = _FIELDS.get(_ROLES.get(role, b""))
         return field(self.comics[index.row()]) if field and index.row() < len(self.comics) else None
 
-    def show(self, comics: list[ComicSummary]) -> None:
-        same_comics = [c.id for c in comics] == [c.id for c in self.comics]
+    def show(self, comics: list[ShelfItem]) -> None:
+        same_comics = [c.comic.id for c in comics] == [c.comic.id for c in self.comics]
         if same_comics:
             self.comics = comics
             if comics:
@@ -90,7 +104,10 @@ class ComicListModel(QAbstractListModel):
 
 def _filter(key: str, notify: Signal) -> Property:
     def write(self, value) -> None:
-        if self._filters[key] != value:
+        leave = key == "category" and self._series
+        if leave or self._filters[key] != value:
+            if leave:
+                self._series = ""
             self._filters[key] = value
             self._show()
 
@@ -124,11 +141,13 @@ class LibraryViewModel(QObject):
         self._collections: list = []
         self._filters = {"category": "all", "search": "", "status": "any", "sort": "title"}
         self._collection_id = 0
+        self._series = ""  # the series being looked into
         self._selected_id = 0
         self._request = 0
         self._busy = False
         self._ready.connect(self._on_ready)
 
+        self.backs: Callable[[Comic, Page | None], Page | None] = lambda comic, cover: None
         self._position: tuple[int, int, bool] | None = None
         self._saver = QTimer(self, singleShot=True, interval=400)
         self._saver.timeout.connect(self.flush)
@@ -170,12 +189,22 @@ class LibraryViewModel(QObject):
 
     def _show(self) -> None:
         f = self._filters
-        self._model.show(
-            browse(
-                self._all, Category(f["category"]), self._collection_id, f["search"],
-                Status(f["status"]), SortBy(f["sort"]),
-            )
+        category = Category(f["category"])
+        books = in_series(self._all, self._series)
+        if self._series and len(books) < 2:
+            self._series, books = "", []
+        found = browse(
+            books or self._all, Category.ALL if books else category, self._collection_id, f["search"],
+            Status(f["status"]), SortBy(f["sort"]),
         )
+        if books:  # always in reading order
+            kept = {c.id for c in found}
+            items = [ShelfItem(c) for c in books if c.id in kept]
+        elif category in (Category.ALL, Category.RECENTLY_ADDED):
+            items = stack(found, self._all)
+        else:
+            items = [ShelfItem(c) for c in found]
+        self._model.show(items)
         self.changed.emit()
 
     def _summary(self) -> ComicSummary | None:
@@ -189,6 +218,8 @@ class LibraryViewModel(QObject):
         ]
 
     def _heading(self) -> str:
+        if self._series:
+            return in_series(self._all, self._series)[0].series
         if self._filters["category"] == "collection":
             return next((c.name for c in self._collections if c.id == self._collection_id), "")
         return {
@@ -205,16 +236,42 @@ class LibraryViewModel(QObject):
         except LibraryError:
             return {}
         d, p = comic.details, summary.progress
+        back = self.backs(comic, summary.cover)
+        back_url = ""
+        if back is not None:
+            self._loader.set_back(summary.id, CoverRef(summary.source_location, back))
+            stamp = zlib.crc32(f"{summary.source_location}|{back}".encode())
+            back_url = f"image://riftpanel/back/{summary.id}/{stamp}"
         return {
             "title": d.title, "series": d.series, "issue": d.issue_number, "volume": d.volume,
             "description": d.description, "pages": summary.page_count, "cover": cover_url(summary),
+            "back": back_url, "aspect": summary.cover.aspect if summary.cover else 2 / 3,
             "favorite": summary.favorite, "completed": p.completed, "fraction": summary.fraction,
             "started": p.last_opened_at is not None, "page": p.current_page + 1,
             "opened": friendly_date(p.last_opened_at), "added": friendly_date(summary.created_at),
-            "location": summary.source_location,
+            "location": split_location(summary.source_location)[0],
+            "books": len(find_books(comic.all_pages)) if not split_location(summary.source_location)[1] else 0,
             "direction": comic.reading_direction.value if comic.reading_direction else "",
         }
 
+    def _home(self) -> list[dict]:
+        note = {Reason.CONTINUE: "Continue reading", Reason.NEXT: "Next in the series",
+                Reason.NEW: "Ready to read", Reason.AGAIN: "Finished"}
+        action = {Reason.CONTINUE: "Continue reading", Reason.AGAIN: "Read again"}
+        return [
+            {
+                "id": p.comic.id, "title": p.comic.title, "cover": cover_url(p.comic), "books": p.books,
+                "wide": cover_url(p.comic).replace("/cover/", "/wide/"),
+                "note": note[p.reason], "action": action.get(p.reason, "Start reading"),
+                "fraction": p.comic.fraction if p.reason is Reason.CONTINUE else 0.0,
+                "place": f"Page {min(p.comic.progress.current_page + 1, p.comic.page_count)} of {p.comic.page_count}"
+                if p.reason is Reason.CONTINUE
+                else f"{p.comic.page_count} page{'' if p.comic.page_count == 1 else 's'}",
+            }
+            for p in picks(self._all)
+        ]
+
+    home = Property("QVariantList", _home, notify=changed)
     model = Property(QObject, lambda self: self._model, constant=True)
     warning = Property(str, lambda self: self._warning, constant=True)
     notice = Property(str, lambda self: self._notice, notify=noticeChanged)
@@ -223,6 +280,7 @@ class LibraryViewModel(QObject):
     total = Property(int, lambda self: len(self._all), notify=changed)
     count = Property(int, lambda self: self._model.rowCount(), notify=changed)
     heading = Property(str, _heading, notify=changed)
+    inSeries = Property(bool, lambda self: bool(self._series), notify=changed)
     collections = Property("QVariantList", _collection_list, notify=selectionChanged)
     collectionId = Property(int, lambda self: self._collection_id, notify=changed)
     selectedId = Property(int, lambda self: self._selected_id, notify=selectionChanged)
@@ -239,6 +297,7 @@ class LibraryViewModel(QObject):
     @Slot(int)
     def showCollection(self, collection_id: int) -> None:  # noqa: N802
         self._collection_id = collection_id
+        self._series = ""
         self._filters["category"] = "collection"
         self._show()
 
@@ -246,6 +305,31 @@ class LibraryViewModel(QObject):
     def select(self, comic_id: int) -> None:
         self._selected_id = comic_id
         self.selectionChanged.emit()
+
+    @Slot(int)
+    def openSeries(self, comic_id: int) -> None:  # noqa: N802
+        """Look into the series this comic belongs to."""
+        comic = next((c for c in self._all if c.id == comic_id), None)
+        self._series = series_key(comic) if comic else ""
+        self._show()
+
+    @Slot()
+    def leaveSeries(self) -> None:  # noqa: N802
+        self._series = ""
+        self._show()
+
+    @Slot()
+    def splitSelected(self) -> None:  # noqa: N802
+        """Separate the selected comic into the books it holds."""
+        ids: list[int] = []
+        if self._try(lambda: ids.extend(self._service.split(self._selected_id))):
+            self.show_split(ids[0])
+
+    def show_split(self, first: int) -> None:
+        self._filters |= {"category": "all", "search": "", "status": "any"}
+        self._selected_id = 0
+        self.refresh()
+        self.openSeries(first)
 
     @Slot(int)
     def show_existing(self, comic_id: int) -> None:
@@ -342,6 +426,14 @@ class LibraryViewModel(QObject):
     @Slot(int)
     def read(self, comic_id: int) -> None:
         """Continue a comic where it was left."""
+        self._read(comic_id)
+
+    @Slot(int)
+    def readCover(self, comic_id: int) -> None:  # noqa: N802
+        """Open at the cover. The saved place stays until a page is turned."""
+        self._read(comic_id, at_cover=True)
+
+    def _read(self, comic_id: int, at_cover: bool = False) -> None:
         try:
             location = self._service.get(comic_id).source_location
         except LibraryError as error:
@@ -357,7 +449,13 @@ class LibraryViewModel(QObject):
                 return
             self._selected_id = comic_id
             self.notify("")
-            self._reader.open(self._loader.open(comic, source), comic, page, comic_id)
+            session = self._loader.open(comic, source)
+            if not at_cover:
+                self._reader.open(session, comic, page, comic_id)
+                return
+            summary = next((c for c in self._all if c.id == comic_id), None)
+            done = summary is not None and summary.progress.completed
+            self._reader.open(session, comic, 0, comic_id, True, 0 if done else page)
 
         # Listing also prepares archives for fast page reads.
         self._background(location, lambda source: source.list_entries(), start)
