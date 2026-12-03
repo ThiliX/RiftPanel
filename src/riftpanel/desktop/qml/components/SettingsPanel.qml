@@ -1,0 +1,121 @@
+import QtQuick
+import QtQuick.Controls.Basic as Basic
+
+Basic.Drawer {
+    id: panel
+    edge: Qt.RightEdge
+    width: Math.min(360, parent ? parent.width : 360)
+    height: parent ? parent.height : 600
+    background: Rectangle {
+        color: Theme.panel
+        Rectangle { width: 1; height: parent.height; color: Theme.border }
+    }
+    Basic.Overlay.modal: Rectangle { color: "#66000000" }
+
+    Flickable {
+        anchors.fill: parent
+        contentHeight: content.height + 48
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Basic.ScrollBar.vertical: Basic.ScrollBar { }
+
+        Column {
+            id: content
+            x: 24; y: 24
+            width: parent.width - 48
+            spacing: 22
+
+            Item {
+                width: parent.width; height: 40
+                Label { text: "Settings"; font.family: Theme.display; font.pixelSize: 22; anchors.verticalCenter: parent.verticalCenter }
+                IconButton { iconName: "close"; hint: "Close settings"; anchors.right: parent.right; onClicked: panel.close() }
+            }
+            Choice {
+                width: parent.width
+                label: "Pages shown"
+                options: [{ text: "Two pages", value: "double" }, { text: "One page", value: "single" }]
+                value: appSettings.pageMode
+                onPicked: v => appSettings.pageMode = v
+            }
+            Choice {
+                width: parent.width
+                label: "Reading direction"
+                options: [{ text: "Left to right", value: "ltr" }, { text: "Right to left", value: "rtl" }]
+                value: appSettings.readingDirection
+                onPicked: v => appSettings.readingDirection = v
+            }
+            Toggle {
+                width: parent.width
+                text: "Show the cover on its own"
+                enabled: appSettings.pageMode === "double"
+                checked: appSettings.coverAlone
+                onToggled: appSettings.coverAlone = checked
+            }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            Choice {
+                width: parent.width
+                label: "Page turn"
+                options: [{ text: "Paper curl", value: "curl" }, { text: "Simple fold", value: "fold" }]
+                value: appSettings.pageEffect
+                onPicked: v => appSettings.pageEffect = v
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Turn time"
+                from: 250; to: 2000
+                value: appSettings.animationMs
+                valueText: (appSettings.animationMs / 1000).toFixed(2) + " s"
+                onMoved: v => appSettings.animationMs = Math.round(v)
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Curl size"
+                from: 0.1
+                value: appSettings.curlAmount
+                onMoved: v => appSettings.curlAmount = v
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Shadows"
+                value: appSettings.shadowStrength
+                onMoved: v => appSettings.shadowStrength = v
+            }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            Toggle {
+                width: parent.width
+                text: "Sound"
+                checked: appSettings.soundEnabled
+                onToggled: appSettings.soundEnabled = checked
+            }
+            LabeledSlider {
+                width: parent.width
+                label: "Volume"
+                value: appSettings.soundVolume
+                onMoved: v => appSettings.soundVolume = v
+            }
+            Toggle {
+                width: parent.width; enabled: appSettings.soundEnabled
+                text: "Page turning"; checked: appSettings.soundPageTurn
+                onToggled: appSettings.soundPageTurn = checked
+            }
+            Toggle {
+                width: parent.width; enabled: appSettings.soundEnabled
+                text: "Opening a comic"; checked: appSettings.soundBookOpen
+                onToggled: appSettings.soundBookOpen = checked
+            }
+            Toggle {
+                width: parent.width; enabled: appSettings.soundEnabled
+                text: "Closing a comic"; checked: appSettings.soundBookClose
+                onToggled: appSettings.soundBookClose = checked
+            }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            Label { text: "Keyboard"; color: Theme.textSoft; font.pixelSize: 13 }
+            Label {
+                width: parent.width
+                font.pixelSize: 13
+                lineHeight: 1.5
+                text: "← →  Turn the page\nF  Full screen\nH  Hide or show controls\nEsc  Leave full screen or close the comic"
+            }
+        }
+    }
+}

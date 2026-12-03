@@ -1,0 +1,8 @@
+singleton Theme 1.0 Theme.qml
+Label 1.0 Label.qml
+AppButton 1.0 AppButton.qml
+IconButton 1.0 IconButton.qml
+Choice 1.0 Choice.qml
+Toggle 1.0 Toggle.qml
+LabeledSlider 1.0 LabeledSlider.qml
+SettingsPanel 1.0 SettingsPanel.qml

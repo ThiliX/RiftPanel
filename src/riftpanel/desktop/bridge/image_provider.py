@@ -1,0 +1,48 @@
+"""Exposes comic pages to QML as image://riftpanel/<page|thumb>/<session>/<index>."""
+
+from __future__ import annotations
+
+import logging
+
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QImage
+from PySide6.QtQuick import QQuickImageProvider
+
+from ...core.domain.exceptions import RiftPanelError
+from ...core.infrastructure.imaging.page_loader import PageLoader
+from ...core.infrastructure.imaging.processor import DecodedImage
+
+log = logging.getLogger(__name__)
+
+
+def to_qimage(image: DecodedImage) -> QImage:
+    # copy() detaches the pixels from Python-owned memory.
+    return QImage(
+        image.rgba, image.width, image.height, image.width * 4, QImage.Format.Format_RGBA8888
+    ).copy()
+
+
+class PageImageProvider(QQuickImageProvider):
+    def __init__(self, loader: PageLoader) -> None:
+        super().__init__(
+            QQuickImageProvider.ImageType.Image,
+            QQuickImageProvider.Flag.ForceAsynchronousImageLoading,
+        )
+        self._loader = loader
+
+    def requestImage(self, image_id: str, size: QSize, requested: QSize) -> QImage:  # noqa: N802
+        """Runs on Qt's image thread. An empty image makes QML show its error state."""
+        try:
+            kind, session, index = image_id.split("/")
+            if kind == "thumb":
+                image = self._loader.thumbnail(int(session), int(index))
+            else:
+                image = self._loader.page(
+                    int(session), int(index), max(0, requested.width()), max(0, requested.height())
+                )
+            return to_qimage(image)
+        except RiftPanelError as error:
+            log.info("Image %s unavailable: %s", image_id, error)
+        except Exception:
+            log.exception("Image %s failed", image_id)
+        return QImage()

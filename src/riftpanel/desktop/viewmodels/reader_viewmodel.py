@@ -1,0 +1,139 @@
+"""Reader state: which spread is open and which page sits on each side."""
+
+from __future__ import annotations
+
+from statistics import median
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from ...core.domain.enums import PageMode, ReadingDirection
+from ...core.domain.models import Comic
+from ...core.domain.spread_calculator import SpreadCalculator
+from ...core.infrastructure.imaging.page_loader import PageLoader
+from .settings_viewmodel import SettingsViewModel
+
+
+class ReaderViewModel(QObject):
+    comicChanged = Signal()
+    layoutChanged = Signal()
+    spreadChanged = Signal()
+
+    def __init__(self, loader: PageLoader, settings: SettingsViewModel, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._loader = loader
+        self._settings = settings
+        self._comic: Comic | None = None
+        self._session = 0
+        self._layout_key: tuple = ()
+        self._calculator = SpreadCalculator(0)
+        self._index = 0
+        self._decode_height = 0
+        self._revision = 0
+        settings.changed.connect(self._on_settings)
+
+    # -- opening and closing --------------------------------------------------
+    @Slot(int, object)
+    def open(self, session: int, comic: Comic) -> None:
+        self.close()
+        self._session, self._comic, self._index = session, comic, 0
+        self._rebuild()
+        self.comicChanged.emit()
+        self.spreadChanged.emit()
+
+    @Slot()
+    def close(self) -> None:
+        if self._session:
+            self._loader.close(self._session)
+        self._session, self._comic, self._index = 0, None, 0
+        self._rebuild()
+        self.comicChanged.emit()
+
+    def _on_settings(self) -> None:
+        if self._key() == self._layout_key:
+            return
+        page = self.first_page  # stay on the same page when the layout changes
+        self._rebuild()
+        self._index = self._calculator.spread_for_page(page)
+        self.layoutChanged.emit()
+        self.spreadChanged.emit()
+
+    def _key(self) -> tuple:
+        value = self._settings.value
+        return (value("page_mode"), value("reading_direction"), value("cover_alone"))
+
+    def _rebuild(self) -> None:
+        self._layout_key = self._key()
+        mode, direction, cover_alone = self._layout_key
+        count = len(self._comic.pages) if self._comic else 0
+        self._calculator = SpreadCalculator(
+            count, PageMode(mode), ReadingDirection(direction), cover_alone
+        )
+        self._revision += 1
+        self.layoutChanged.emit()
+
+    # -- properties -----------------------------------------------------------
+    @property
+    def first_page(self) -> int:
+        spread = self._calculator.spread(self._index)
+        return spread.pages[0] if spread else 0
+
+    def _page_label(self) -> str:
+        spread = self._calculator.spread(self._index)
+        if not spread or not self._comic:
+            return ""
+        numbers = "–".join(str(page + 1) for page in spread.pages)
+        return f"{numbers} / {len(self._comic.pages)}"
+
+    def _page_aspect(self) -> float:
+        # The median ignores the odd fold-out when choosing the book's shape.
+        return median(p.aspect for p in self._comic.pages) if self._comic else 0.65
+
+    isOpen = Property(bool, lambda self: self._comic is not None, notify=comicChanged)
+    title = Property(str, lambda self: self._comic.title if self._comic else "", notify=comicChanged)
+    session = Property(int, lambda self: self._session, notify=comicChanged)
+    pageAspect = Property(float, _page_aspect, notify=comicChanged)
+    revision = Property(int, lambda self: self._revision, notify=layoutChanged)
+    spreadCount = Property(int, lambda self: len(self._calculator), notify=layoutChanged)
+    rightToLeft = Property(
+        bool, lambda self: self._layout_key[1:2] == ("rtl",), notify=layoutChanged
+    )
+    singlePage = Property(
+        bool, lambda self: self._layout_key[:1] == ("single",), notify=layoutChanged
+    )
+    spreadIndex = Property(int, lambda self: self._index, notify=spreadChanged)
+    pageLabel = Property(str, _page_label, notify=spreadChanged)
+
+    # -- used by QML --------------------------------------------------------------
+    @Slot(int, str, result=int)
+    def pageAt(self, spread_index: int, side: str) -> int:  # noqa: N802
+        """Page index on the "left" or "right" of a spread, or -1."""
+        spread = self._calculator.spread(spread_index)
+        if spread is None:
+            return -1
+        page = spread.left if side == "left" else spread.right
+        return -1 if page is None else page
+
+    @Slot(int)
+    def goToSpread(self, index: int) -> None:  # noqa: N802
+        index = max(0, min(index, len(self._calculator) - 1))
+        if len(self._calculator) and index != self._index:
+            self._index = index
+            self.spreadChanged.emit()
+            self._preload()
+
+    @Slot(int)
+    def setDecodeHeight(self, height: int) -> None:  # noqa: N802
+        """QML reports the pixel height it displays pages at."""
+        if height != self._decode_height:
+            self._decode_height = height
+            self._preload()
+
+    def _preload(self) -> None:
+        if not self._session or not self._decode_height:
+            return
+        pages: list[int] = []
+        for offset in (0, 1, -1, 2):
+            spread = self._calculator.spread(self._index + offset)
+            if spread:
+                pages.extend(spread.pages)
+        self._loader.preload(self._session, pages, 0, self._decode_height)

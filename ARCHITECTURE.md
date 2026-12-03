@@ -1,0 +1,42 @@
+# Architecture
+
+| Layer | Folder | Job |
+| --- | --- | --- |
+| Domain | `core/domain` | Page order, spreads, data types. Plain Python. |
+| Application | `core/application` | Use cases (importing) and the interfaces they need. |
+| Infrastructure | `core/infrastructure` | Files, archives, images, caches, settings. |
+| Presentation | `desktop` | View models, QML screens, shaders, sound. |
+
+`bootstrap.py` connects the layers. Nothing in `core` may import Qt, and a test enforces this, so a future web app can reuse it.
+
+## How a page reaches the screen
+
+1. QML asks for `image://riftpanel/page/<session>/<index>` at the height it needs.
+2. `PageImageProvider` runs on Qt's image thread and calls `PageLoader`.
+3. `PageLoader` checks a 320 MB memory cache. If needed, it reads that single page and Pillow shrinks it to fit.
+4. After each turn, worker threads prepare nearby pages: current, next, previous, then one more.
+
+Three spreads stay loaded in QML, so a turn never decodes an image.
+
+## Page curl
+
+`BookView.qml` tracks where the lifted corner is. `CurlSheet.qml` turns that into a fold line and curl radius. `page_curl.frag` wraps the sheet around a cylinder at the fold and adds light and shadow.
+
+- Tracing pixels in a fragment shader gives correct overlap and smooth edges without a mesh.
+- The corner is limited to where real paper could reach, so the page never tears off the spine.
+- Clicks, keys and drags all move the same corner point.
+- If the GPU or shader is unavailable, the same movement drives a 3D page fold.
+
+Compiled `.qsb` shaders are committed, so users don't need the shader compiler.
+
+## Archive safety
+
+Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or duplicate entries, suspicious compression, and anything over its limits for file count, file size or total size. Reads are capped too, because stated sizes can lie. Only real JPG, PNG and WEBP data is decoded, up to 120 million pixels.
+
+## Known limits
+
+- A wide image holding two pages is shrunk into one page slot.
+- Settings are stored as JSON until SQLite arrives in milestone 4.
+- Reading direction is one app-wide setting until comics are saved in milestone 4.
+- In one-page mode, going back plays the forward turn in reverse.
+- The curl is 2.5D with no perspective, and its speed has not been benchmarked.

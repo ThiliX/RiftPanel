@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import io
+import os
+import zipfile
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND", "software")
+
+
+def image_bytes(fmt: str = "PNG", size=(60, 90), color="navy", **kw) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, color).save(buffer, fmt, **kw)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def comic_folder(tmp_path: Path) -> Path:
+    folder = tmp_path / "My Comic"
+    folder.mkdir()
+    for n in (1, 2, 3, 10, 11):
+        (folder / f"page{n}.png").write_bytes(image_bytes())
+    (folder / "notes.txt").write_text("not a page")
+    return folder
+
+
+@pytest.fixture
+def make_zip(tmp_path: Path):
+    def build(members, name="comic.cbz", compression=zipfile.ZIP_STORED) -> Path:
+        path = tmp_path / name
+        with zipfile.ZipFile(path, "w", compression) as archive:
+            for member, data in members:
+                archive.writestr(member, data)
+        return path
+
+    return build

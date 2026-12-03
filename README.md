@@ -1,0 +1,70 @@
+<p align="center"><img src="src/riftpanel/resources/icons/riftpanel.svg" width="96" alt="RiftPanel logo"></p>
+
+# RiftPanel
+
+**Stories Beyond Reality.**
+
+RiftPanel is a Windows desktop comic reader that feels like holding a real book. Pages bend, cast shadows and follow your mouse as you turn them.
+
+> **Status:** version 0.1.0, in development. See the [roadmap](ROADMAP.md) for what is and isn't built.
+
+## What works today
+
+- Opens image folders, CBZ files and ZIP files (JPG, PNG, WEBP)
+- Puts pages in the right order (`page2` before `page10`) and points out anything unclear
+- Two-page and one-page reading, left to right or right to left
+- A GPU page curl you can drag from either corner, with a simpler fold when no GPU is available
+- Original page-turn, open and close sounds
+- Never changes your comic files, and never unpacks archives to disk
+
+Not built yet: saved library, manual page reordering, zoom, bookmarks and saved reading progress.
+
+## Screenshots
+
+None published yet.
+
+## Install and run
+
+You need Windows 10 or 11 and Python 3.11 or newer.
+
+```powershell
+git clone https://github.com/ThiliX/RiftPanel.git
+cd RiftPanel
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m riftpanel
+```
+
+Open a comic straight away with `.venv\Scripts\python -m riftpanel "C:\path\to\comic.cbz"`.
+
+If your antivirus inspects secure traffic, pip may report a certificate error. Set the `PIP_CERT` environment variable to a file that includes your antivirus certificate, then install again.
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Turn the page | Arrow keys, click a side, drag a page, or the on-screen arrows |
+| Full screen | F |
+| Hide controls | H |
+| Leave full screen or close the comic | Esc |
+
+In right-to-left comics, the left side and left arrow move forward.
+
+## Development
+
+```powershell
+.venv\Scripts\python -m pytest
+.venv\Scripts\python tools\make_sample_comic.py sample_comics
+```
+
+Run `tools/build_shaders.py` (with the virtual environment active) after editing a shader, and `tools/build_sounds.py` to regenerate sounds.
+
+Built with Python, PySide6 (Qt Quick and QML), Pillow and pytest. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it fits together.
+
+## Contributing
+
+Keep `core/` free of Qt, keep logic out of QML, add tests for behaviour changes, and run the full test suite before opening a pull request.
+
+## License
+
+No license has been chosen yet, so all rights are reserved.

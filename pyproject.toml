@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "riftpanel"
+version = "0.1.0"
+description = "RiftPanel - an immersive digital comic book reader. Stories Beyond Reality."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "PySide6-Essentials>=6.11",
+  "PySide6-Addons>=6.11",
+  "Pillow>=10.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.gui-scripts]
+riftpanel = "riftpanel.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+riftpanel = [
+  "desktop/qml/**/*",
+  "desktop/shaders/*",
+  "resources/**/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
