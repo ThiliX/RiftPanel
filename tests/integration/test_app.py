@@ -170,3 +170,99 @@ def test_settings_survive_restart(qt, tmp_path):
     ui.window = None
     ui.app.shutdown()
     assert JsonSettings(tmp_path / "settings.json").get("reading_direction") == "rtl"
+
+
+def open_organizer(ui, path):
+    ui.app.importer.open_path(str(path))
+    wait_until(lambda: ui.app.importer.property("state") == "review")
+    wait(300)
+    return ui.app.importer.property("organizer")
+
+
+def sources(organizer):
+    return [item.source for item in organizer.arrangement.items]
+
+
+def test_drag_a_page_to_a_new_place(ui, comic_folder):
+    organizer = open_organizer(ui, comic_folder)
+    grid = ui.window.findChild(QObject, "pageGrid")
+    cell = grid.property("cellWidth")
+    at = grid.mapToScene(QPoint(0, 0))
+    point = lambda column: QPoint(int(at.x() + cell * column), int(at.y() + 100))
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(ui.window, left, none, point(0.5))
+    for step in range(1, 11):
+        QTest.mouseMove(ui.window, point(0.5 + 2.2 * step / 10))
+        wait(10)
+    QTest.mouseRelease(ui.window, left, none, point(2.7))
+    wait(300)
+    assert sources(organizer) == [1, 2, 0, 3, 4]
+    assert organizer.property("selected") == 2
+
+
+def test_organizer_keyboard_and_reading_the_result(ui, comic_folder):
+    organizer = open_organizer(ui, comic_folder)
+    QTest.keyClick(ui.window, Qt.Key.Key_Right)
+    assert organizer.property("selected") == 1
+    QTest.keyClick(ui.window, Qt.Key.Key_Left, Qt.KeyboardModifier.ControlModifier)
+    assert sources(organizer) == [1, 0, 2, 3, 4]
+    QTest.keyClick(ui.window, Qt.Key.Key_R)
+    QTest.keyClick(ui.window, Qt.Key.Key_C)
+    QTest.keyClick(ui.window, Qt.Key.Key_Down)
+    organizer.setProperty("selected", 4)
+    QTest.keyClick(ui.window, Qt.Key.Key_Delete)
+    assert sources(organizer) == [1, 0, 2, 3]
+    QTest.keyClick(ui.window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert len(sources(organizer)) == 5
+    organizer.setProperty("title", "Renamed")
+    before = {p: p.read_bytes() for p in comic_folder.iterdir()}
+    ui.app.importer.startReading()
+    wait(400)
+    reader = ui.app.reader
+    assert reader.property("title") == "Renamed" and ui.label == "1 / 5"
+    comic = reader._comic
+    assert [p.filename for p in comic.pages][:2] == ["page2.png", "page1.png"]
+    assert comic.pages[0].rotation == 90 and comic.cover_index == 0 and comic.order_confirmed
+    # The reader gets the rearranged, rotated page.
+    image = ui.app.loader.page(reader.property("session"), 0)
+    assert (image.width, image.height) == (90, 60)
+    assert {p: p.read_bytes() for p in comic_folder.iterdir()} == before
+
+
+def test_typing_in_details_does_not_trigger_page_shortcuts(ui, comic_folder):
+    organizer = open_organizer(ui, comic_folder)
+    screen = ui.window.findChild(QObject, "organizerScreen")
+    screen.setProperty("tab", "details")
+    wait(100)
+    for _ in range(40):
+        QTest.keyClick(ui.window, Qt.Key.Key_Tab)
+        item = ui.window.activeFocusItem()
+        if item is not None and item.property("maximumLength") == 200:
+            break
+    item.setProperty("cursorPosition", len(item.property("text")))
+    for key in "rcX":
+        QTest.keyClick(ui.window, key)
+    assert organizer.property("title") == "My ComicrcX"
+    assert not organizer.arrangement.is_changed
+
+
+def test_position_box_reset_and_discard_prompt(ui, comic_folder):
+    organizer = open_organizer(ui, comic_folder)
+    box = ui.window.findChild(QObject, "positionInput")
+    box.forceActiveFocus()
+    wait(50)
+    for key in (Qt.Key.Key_4, Qt.Key.Key_Return):
+        QTest.keyClick(ui.window, key)
+    assert sources(organizer) == [1, 2, 3, 0, 4]
+    screen = ui.window.findChild(QObject, "organizerScreen")
+    QMetaObject.invokeMethod(screen, "cancel")
+    wait(300)
+    dialog = ui.window.findChild(QObject, "discardDialog")
+    assert dialog.property("visible") and ui.screen == "import"
+    QMetaObject.invokeMethod(dialog, "close")
+    wait(300)
+    organizer.resetOrder()
+    assert sources(organizer) == [0, 1, 2, 3, 4]
+    QMetaObject.invokeMethod(screen, "cancel")
+    wait(100)
+    assert ui.screen == "home"

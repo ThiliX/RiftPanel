@@ -12,6 +12,11 @@ from ...domain.exceptions import InvalidImageError
 
 _FORMATS = ("JPEG", "PNG", "WEBP")
 _EXIF_ORIENTATION = 0x0112
+_TURNS = {
+    90: Image.Transpose.ROTATE_270,  # Pillow counts anticlockwise
+    180: Image.Transpose.ROTATE_180,
+    270: Image.Transpose.ROTATE_90,
+}
 _DECODE_ERRORS = (OSError, SyntaxError, ValueError, EOFError, Image.DecompressionBombError)
 
 
@@ -54,8 +59,11 @@ class PillowImageProcessor:
             raise InvalidImageError("The image is empty.")
         return (height, width) if rotated else (width, height)
 
-    def decode(self, data: bytes, max_width: int = 0, max_height: int = 0) -> DecodedImage:
-        """Decode, shrinking to fit the box (0 = unlimited). Never enlarges."""
+    def decode(self, data: bytes, max_width: int = 0, max_height: int = 0, rotation: int = 0) -> DecodedImage:
+        """Decode, shrinking to fit the box (0 = unlimited). Never enlarges.
+
+        ``rotation`` is clockwise degrees in steps of 90; the box applies after it.
+        """
         try:
             image = self._open(data)
             if max_width > 0 or max_height > 0:
@@ -63,6 +71,8 @@ class PillowImageProcessor:
                 box = max(max_width, max_height)
                 image.draft("RGB", (box, box))
             image = ImageOps.exif_transpose(image).convert("RGBA")
+            if rotation % 360 in _TURNS:
+                image = image.transpose(_TURNS[rotation % 360])
         except _DECODE_ERRORS as error:
             raise InvalidImageError("The image is damaged.") from error
         scale = min(

@@ -6,3 +6,5 @@ Choice 1.0 Choice.qml
 Toggle 1.0 Toggle.qml
 LabeledSlider 1.0 LabeledSlider.qml
 SettingsPanel 1.0 SettingsPanel.qml
+Field 1.0 Field.qml
+ConfirmDialog 1.0 ConfirmDialog.qml

@@ -13,11 +13,12 @@ RiftPanel is a Windows desktop comic reader that feels like holding a real book.
 - Opens image folders, CBZ files and ZIP files (JPG, PNG, WEBP)
 - Puts pages in the right order (`page2` before `page10`) and points out anything unclear
 - Two-page and one-page reading, left to right or right to left
+- A page organizer: drag pages, rotate or leave them out, pick a cover, undo, and edit comic details
 - A GPU page curl you can drag from either corner, with a simpler fold when no GPU is available
 - Original page-turn, open and close sounds
 - Never changes your comic files, and never unpacks archives to disk
 
-Not built yet: saved library, manual page reordering, zoom, bookmarks and saved reading progress.
+Not built yet: saved library, zoom, bookmarks and saved reading progress. Until the library exists, page edits last only until you close the comic.
 
 ## Screenshots
 
@@ -47,6 +48,8 @@ If your antivirus inspects secure traffic, pip may report a certificate error. S
 | Full screen | F |
 | Hide controls | H |
 | Leave full screen or close the comic | Esc |
+
+In the page organizer: arrow keys select, Ctrl+arrow moves a page, R rotates, C sets the cover, Delete leaves a page out, Ctrl+Z undoes.
 
 In right-to-left comics, the left side and left arrow move forward.
 

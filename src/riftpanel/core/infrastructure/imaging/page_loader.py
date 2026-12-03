@@ -51,6 +51,13 @@ class PageLoader:
             self._open[session] = _OpenComic(comic, source)
         return session
 
+    def replace_comic(self, session: int, comic: Comic) -> None:
+        """Swap in an edited page list that reads from the same source."""
+        with self._lock:
+            entry = self._open.get(session)
+            if entry is not None:
+                self._open[session] = _OpenComic(comic, entry.source)
+
     def close(self, session: int) -> None:
         with self._lock:
             entry = self._open.pop(session, None)
@@ -66,25 +73,34 @@ class PageLoader:
             raise SourceUnavailableError("This page is no longer open.")
         return entry
 
-    def page(self, session: int, index: int, width: int = 0, height: int = 0) -> DecodedImage:
+    def page(
+        self, session: int, index: int, width: int = 0, height: int = 0, rotation: int | None = None
+    ) -> DecodedImage:
+        """``rotation`` overrides the page's own rotation."""
         entry = self._entry(session, index)
-        key = (session, index, width, height)
+        page = entry.comic.pages[index]
+        turn = page.rotation if rotation is None else rotation
+        # Keyed by file, not position, because pages can be rearranged.
+        key = (session, page.locator, turn, width, height)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
-        data = entry.source.read(entry.comic.pages[index].locator)
-        image = self._processor.decode(data, width, height)
+        data = entry.source.read(page.locator)
+        image = self._processor.decode(data, width, height, turn)
         self._cache.put(key, image)
         return image
 
-    def thumbnail(self, session: int, index: int) -> DecodedImage:
+    def thumbnail(self, session: int, index: int, rotation: int | None = None) -> DecodedImage:
         entry = self._entry(session, index)
         page = entry.comic.pages[index]
-        key = f"{entry.comic.source_location}|{page.locator}|{page.file_size}|{page.width}x{page.height}"
+        turn = page.rotation if rotation is None else rotation
+        key = "|".join(
+            map(str, (entry.comic.source_location, page.locator, page.file_size, page.width, page.height, turn))
+        )
         cached = self._thumbnails.get(key)
         if cached is not None:
             return cached
-        image = self._processor.decode(entry.source.read(page.locator), *THUMBNAIL_BOX)
+        image = self._processor.decode(entry.source.read(page.locator), *THUMBNAIL_BOX, turn)
         self._thumbnails.put(key, image)
         return image
 

@@ -1,4 +1,4 @@
-"""Exposes comic pages to QML as image://riftpanel/<page|thumb>/<session>/<index>."""
+"""Exposes comic pages to QML as image://riftpanel/<page|thumb>/<session>/<index>[/<rotation>]."""
 
 from __future__ import annotations
 
@@ -33,12 +33,17 @@ class PageImageProvider(QQuickImageProvider):
     def requestImage(self, image_id: str, size: QSize, requested: QSize) -> QImage:  # noqa: N802
         """Runs on Qt's image thread. An empty image makes QML show its error state."""
         try:
-            kind, session, index = image_id.split("/")
+            kind, session, index, *extra = image_id.split("/")
+            rotation = int(extra[0]) if extra else None
             if kind == "thumb":
-                image = self._loader.thumbnail(int(session), int(index))
+                image = self._loader.thumbnail(int(session), int(index), rotation)
             else:
                 image = self._loader.page(
-                    int(session), int(index), max(0, requested.width()), max(0, requested.height())
+                    int(session),
+                    int(index),
+                    max(0, requested.width()),
+                    max(0, requested.height()),
+                    rotation,
                 )
             return to_qimage(image)
         except RiftPanelError as error:

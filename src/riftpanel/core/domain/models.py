@@ -25,6 +25,7 @@ class Page:
     width: int
     height: int
     file_size: int
+    rotation: int = 0  # clockwise degrees, applied on display only
 
     @property
     def filename(self) -> str:
@@ -32,7 +33,8 @@ class Page:
 
     @property
     def aspect(self) -> float:
-        return self.width / self.height
+        ratio = self.width / self.height
+        return 1 / ratio if self.rotation % 180 else ratio
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,11 +44,26 @@ class SkippedFile:
 
 
 @dataclass(frozen=True, slots=True)
-class Comic:
+class ComicDetails:
     title: str
+    series: str = ""
+    issue_number: str = ""
+    volume: str = ""
+    description: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Comic:
+    details: ComicDetails
     source_type: SourceType
     source_location: str
     pages: tuple[Page, ...]
+    cover_index: int = 0
+    order_confirmed: bool = False  # a manual order must never be re-sorted
+
+    @property
+    def title(self) -> str:
+        return self.details.title
 
 
 @dataclass(frozen=True, slots=True)

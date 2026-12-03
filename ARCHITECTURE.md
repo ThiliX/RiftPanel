@@ -29,12 +29,19 @@ Three spreads stay loaded in QML, so a turn never decodes an image.
 
 Compiled `.qsb` shaders are committed, so users don't need the shader compiler.
 
+## Page edits
+
+`PageArrangement` (domain) holds the order, rotations, removed pages, cover and undo history. It refers to pages by their automatic position, so source files are never touched. `OrganizerViewModel` shows it to QML. Starting to read turns it into a comic marked `order_confirmed`, which must never be re-sorted.
+
+The chosen cover is for the library picture; it does not move the page.
+
 ## Archive safety
 
 Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or duplicate entries, suspicious compression, and anything over its limits for file count, file size or total size. Reads are capped too, because stated sizes can lie. Only real JPG, PNG and WEBP data is decoded, up to 120 million pixels.
 
 ## Known limits
 
+- Page edits are not saved until milestone 4 adds the database.
 - A wide image holding two pages is shrunk into one page slot.
 - Settings are stored as JSON until SQLite arrives in milestone 4.
 - Reading direction is one app-wide setting until comics are saved in milestone 4.

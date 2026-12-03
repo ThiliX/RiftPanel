@@ -14,6 +14,7 @@ from ...core.domain.exceptions import ImportCancelledError, RiftPanelError
 from ...core.domain.models import Comic, ImportProposal
 from ...core.infrastructure.imaging.page_loader import PageLoader
 from ...core.infrastructure.sources.factory import open_source
+from .organizer_viewmodel import OrganizerViewModel
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ class ImportViewModel(QObject):
         self._cancel = threading.Event()
         self._proposal: ImportProposal | None = None
         self._session = 0
+        self._organizer = OrganizerViewModel(self)
         self._progressed.connect(self._on_progress)
         self._succeeded.connect(self._on_success)
         self._failed.connect(self._on_failure)
@@ -57,12 +59,8 @@ class ImportViewModel(QObject):
     done = Property(int, lambda self: self._done, notify=progressChanged)
     total = Property(int, lambda self: self._total, notify=progressChanged)
     session = Property(int, lambda self: self._session, notify=stateChanged)
+    organizer = Property(QObject, lambda self: self._organizer, constant=True)
     title = Property(str, lambda self: self._comic.title if self._comic else "", notify=stateChanged)
-    pageNames = Property(
-        "QStringList",
-        lambda self: [p.filename for p in self._comic.pages] if self._comic else [],
-        notify=stateChanged,
-    )
     orderNotes = Property(
         "QStringList",
         lambda self: list(self._proposal.order_notes) if self._proposal else [],
@@ -107,7 +105,11 @@ class ImportViewModel(QObject):
     def startReading(self) -> None:  # noqa: N802
         if self._proposal is None:
             return
-        session, comic = self._session, self._proposal.comic
+        session = self._session
+        comic = self._service.confirm(
+            self._proposal.comic, self._organizer.arrangement, self._organizer.details
+        )
+        self._loader.replace_comic(session, comic)
         self._session, self._proposal = 0, None  # the reader owns the session now
         self._set_state("idle")
         self.readRequested.emit(session, comic)
@@ -146,6 +148,7 @@ class ImportViewModel(QObject):
             return
         self._proposal = proposal
         self._session = self._loader.open(proposal.comic, source)
+        self._organizer.load(proposal.comic)
         self._set_state("review")
 
     @Slot(int, str)
