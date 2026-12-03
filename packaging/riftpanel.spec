@@ -13,9 +13,13 @@ a = Analysis(
         (str(PACKAGE / "desktop/qml"), "riftpanel/desktop/qml"),
         (str(PACKAGE / "desktop/shaders"), "riftpanel/desktop/shaders"),
         (str(PACKAGE / "resources"), "riftpanel/resources"),
+        (str(ROOT / "licenses"), "licenses"),
+        (str(ROOT / "THIRD_PARTY_NOTICES.md"), "licenses"),
     ],
     excludes=["tkinter", "pytest", "unittest", "PySide6.QtWidgets", "PySide6.QtWebEngineCore",
-              "PySide6.QtPdf", "PySide6.QtCharts", "PySide6.Qt3DCore"],
+              "PySide6.QtPdf", "PySide6.QtCharts", "PySide6.Qt3DCore",
+              # Never used, and OpenSSL 1.1 is not GPL-compatible. hashlib has its own SHA-256.
+              "ssl", "_ssl", "_hashlib"],
 )
 
 # PyInstaller's Qt support bundles every QML module. Keep only what the app imports.
@@ -30,7 +34,7 @@ UNUSED = re.compile(
     r"QuickControls2(Fusion|Material|Universal|Imagine|FluentWinUI3|Windows))|"
     r"translations/|plugins/(sqldrivers|qmltooling|virtualkeyboard|position|sensors|geoservices|"
     r"webview|assetimporters|sceneparsers|renderers|geometryloaders|canbus|texttospeech|designer|networkinformation)|"
-    r"opengl32sw|(avcodec|avformat|avutil|swresample|swscale)-|ffmpegmediaplugin"
+    r"opengl32sw|lib(crypto|ssl)-|qopensslbackend|qtvirtualkeyboard|(avcodec|avformat|avutil|swresample|swscale)-|ffmpegmediaplugin"
 )
 
 
