@@ -28,7 +28,17 @@ RiftPanel is a Windows desktop comic reader that feels like holding a real book.
 
 ## Screenshots
 
-None published yet.
+![Welcome screen with purple-blue energy strands over a galaxy](docs/screenshots/welcome.jpg)
+
+| Library | Reader |
+|---|---|
+| ![Library with ten comic covers](docs/screenshots/library.jpg) | ![An open comic showing two pages](docs/screenshots/reader.jpg) |
+
+| Page turn | Page organizer |
+|---|---|
+| ![A page curling as it turns](docs/screenshots/page-turn.jpg) | ![Arranging the pages of a comic](docs/screenshots/organizer.jpg) |
+
+The comics shown are demo art made for these pictures.
 
 ## Install and run
 
