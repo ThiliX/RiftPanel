@@ -1,6 +1,7 @@
-"""Cut the book-opening and book-closing recordings into the app's sound effects.
+"""Cut the book-opening, book-closing and bookmark sounds from their recordings.
 
 Usage: python tools/cut_open_close.py flipping.wav one_page.wav   (mono, 16-bit)
+The bookmark is a single page flick from an otherwise unused part of the flipping recording.
 """
 
 import math
@@ -41,3 +42,4 @@ def cut(source: str, name: str, start: float, end: float, peak: float, fade: flo
 if __name__ == "__main__":
     cut(sys.argv[1], "book_open.wav", 9.85, 10.85, 0.6, 0.12)
     cut(sys.argv[2], "book_close.wav", 0.29, 0.69, 0.75, 0.15)
+    cut(sys.argv[1], "bookmark.wav", 5.38, 5.64, 0.55, 0.08)

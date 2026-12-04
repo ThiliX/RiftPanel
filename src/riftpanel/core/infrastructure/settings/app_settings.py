@@ -32,11 +32,28 @@ DEFAULTS: dict[str, Any] = {
     "energy_enabled": True,
     "energy_intensity": 0.7,
     "energy_speed": 1.0,
+    "start_screen": "home",
+    "internet_enabled": False,  # nothing goes online until the user says so
+    "download_folder": "",  # empty: Documents\\RiftPanel\\Comics
+}
+
+FREE_TEXT = {"download_folder"}
+
+SECTIONS: dict[str, tuple[str, ...]] = {
+    "reading": ("page_mode", "reading_direction", "cover_alone"),
+    "turn": ("page_effect", "animation_ms", "curl_amount", "shadow_strength"),
+    "sound": (
+        "sound_enabled", "sound_volume", "sound_page_turn", "sound_book_open", "sound_book_close", "sound_bookmark",
+    ),
+    "look": ("energy_enabled", "energy_intensity", "energy_speed", "reduce_motion"),
+    "library": ("cover_size", "start_screen"),
+    "storage": ("cache_mb",),
 }
 
 CHOICES: dict[str, set[str]] = {
     "page_mode": {"single", "double"},
     "reading_direction": {"ltr", "rtl"},
+    "start_screen": {"home", "library"},
     "cover_size": {"small", "medium", "large"},
     "page_effect": {"curl", "fold", "none"},
 }
@@ -58,6 +75,10 @@ def normalise(key: str, value: Any) -> Any:
     if isinstance(default, bool):
         if not isinstance(value, bool):
             raise TypeError(key)
+        return value
+    if key in FREE_TEXT:
+        if not isinstance(value, str) or len(value) > 500 or "\x00" in value:
+            raise ValueError(key)
         return value
     if key in CHOICES:
         if value not in CHOICES[key]:

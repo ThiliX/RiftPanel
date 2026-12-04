@@ -7,6 +7,7 @@ Item {
     signal settingsRequested()
     signal archiveRequested()
     signal folderRequested()
+    signal discoverRequested()
 
     // A soft dark pool keeps the words clear of the energy behind them.
     Rectangle {
@@ -53,7 +54,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, 460)
             horizontalAlignment: Text.AlignHCenter
-            text: "Build your comic library and turn pages like the real thing. Start with a folder of images, or a CBZ or ZIP file."
+            text: "Build your comic library and turn pages like the real thing. Start with a folder of images, or a CBZ, ZIP, CBR or RAR file."
             font.pixelSize: 16
             lineHeight: 1.35
             wrapMode: Text.WordWrap
@@ -62,8 +63,15 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
             topPadding: 8
-            AppButton { primary: true; iconName: "archive"; text: "Import CBZ or ZIP"; onClicked: home.archiveRequested() }
+            AppButton { primary: true; iconName: "archive"; text: "Import comic file"; onClicked: home.archiveRequested() }
             AppButton { iconName: "folder"; text: "Import folder"; onClicked: home.folderRequested() }
+        }
+        AppButton {
+            objectName: "homeDiscover"
+            anchors.horizontalCenter: parent.horizontalCenter
+            iconName: "globe"
+            text: "Find free comics"
+            onClicked: home.discoverRequested()
         }
         Label {
             width: parent.width

@@ -26,6 +26,7 @@ from ...core.application.services.library_service import LibraryService
 from ...core.domain.enums import ReadingDirection
 from ...core.domain.exceptions import LibraryError, RiftPanelError
 from ...core.domain.books import find_books, split_location
+from ...core.domain.elsewhere import GROUPS, places, search_words
 from ...core.domain.library import (
     Category,
     ComicSummary,
@@ -112,6 +113,15 @@ def _filter(key: str, notify: Signal) -> Property:
             self._show()
 
     return Property(str, lambda self: self._filters[key], write, notify=notify)
+
+
+def elsewhere(title: str, series: str = "", issue: str = "", publisher: str = "") -> list[dict]:
+    """Legal places to find a comic, grouped for the screen."""
+    found = places(title, series, issue, publisher)
+    return [
+        {"heading": heading, "places": [{"name": p.name, "note": p.note, "url": p.url} for p in found if p.group == group]}
+        for group, heading in GROUPS.items() if any(p.group == group for p in found)
+    ]
 
 
 class LibraryViewModel(QObject):
@@ -252,6 +262,8 @@ class LibraryViewModel(QObject):
             "location": split_location(summary.source_location)[0],
             "books": len(find_books(comic.all_pages)) if not split_location(summary.source_location)[1] else 0,
             "direction": comic.reading_direction.value if comic.reading_direction else "",
+            "elsewhere": elsewhere(d.title, d.series, d.issue_number),
+            "lookFor": search_words(d.title, d.series, d.issue_number)[0],
         }
 
     def _home(self) -> list[dict]:
@@ -278,6 +290,7 @@ class LibraryViewModel(QObject):
     busy = Property(bool, lambda self: self._busy, notify=busyChanged)
     empty = Property(bool, lambda self: not self._all, notify=changed)
     total = Property(int, lambda self: len(self._all), notify=changed)
+    reading = Property(int, lambda self: sum(c.status is Status.READING for c in self._all), notify=changed)
     count = Property(int, lambda self: self._model.rowCount(), notify=changed)
     heading = Property(str, _heading, notify=changed)
     inSeries = Property(bool, lambda self: bool(self._series), notify=changed)

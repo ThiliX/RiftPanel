@@ -6,16 +6,18 @@ import "../components"
 Item {
     id: book
 
-    readonly property bool single: reader.singlePage
-    readonly property bool rtl: reader.rightToLeft
-    readonly property int current: reader.spreadIndex
+    property var source: reader   // the pages to show
+    property bool marks: true     // show bookmarks
+    readonly property bool single: source.singlePage
+    readonly property bool rtl: source.rightToLeft
+    readonly property int current: source.spreadIndex
 
     // ---- page size -------------------------------------------------------
     property real edge: 40
     readonly property real slots: single ? 1 : 2
     readonly property real pageHeight: Math.max(80, Math.round(Math.min(
-        height - 2 * edge, (width - 2 * edge) / (slots * reader.pageAspect))))
-    readonly property real pageWidth: Math.max(50, Math.round(pageHeight * reader.pageAspect))
+        height - 2 * edge, (width - 2 * edge) / (slots * source.pageAspect))))
+    readonly property real pageWidth: Math.max(50, Math.round(pageHeight * source.pageAspect))
     readonly property size layerSize: {
         const k = Math.min(2, zoom) * Screen.devicePixelRatio
         return Qt.size(Math.ceil(pageWidth * k), Math.ceil(pageHeight * k))
@@ -35,7 +37,7 @@ Item {
         onTriggered: {
             book.decodeHeight = book.wantedDecode
             book.sharpHeight = book.zoom > 1 ? book.wantedSharp : book.wantedDecode
-            reader.setDecodeHeight(book.wantedDecode)
+            source.setDecodeHeight(book.wantedDecode)
         }
     }
 
@@ -69,7 +71,7 @@ Item {
     onSpareXChanged: panTo(panX, panY)
     onSpareYChanged: panTo(panX, panY)
     Connections {
-        target: reader
+        target: source
         function onSpreadChanged() {
             book.panToStart()
             // A jump elsewhere replaces the turn in progress.
@@ -137,7 +139,7 @@ Item {
     function layerOf(spread) { return (((spread + phase) % 3) + 3) % 3 }
     function leapTo(spread) {
         if (instant || Math.abs(spread - current) === 1 || spread === current) {
-            if (spread !== current) instant ? reader.goToSpread(spread) : turn(spread - current)
+            if (spread !== current) instant ? source.goToSpread(spread) : turn(spread - current)
             return
         }
         finishNow()
@@ -179,7 +181,7 @@ Item {
         finishNow()
         if (leapTarget === undefined) dropFar()
         const next = leapTarget ?? current + delta
-        if (next < 0 || next >= reader.spreadCount) return false
+        if (next < 0 || next >= source.spreadCount) return false
         target = next
         reversed = single && delta < 0
         sheetOnLeft = single ? rtl : ((delta > 0) === rtl)
@@ -205,10 +207,10 @@ Item {
     function turn(delta) {
         if (book.instant) {
             const next = current + delta
-            if (next < 0 || next >= reader.spreadCount) return
+            if (next < 0 || next >= source.spreadCount) return
             finishNow()
             sounds.play("page_turn")
-            reader.goToSpread(next)
+            source.goToSpread(next)
             return
         }
         if (!begin(delta, true)) return
@@ -224,7 +226,7 @@ Item {
         const commit = commitOnEnd
         turning = false
         committing = !interrupted
-        if (commit) reader.goToSpread(target)
+        if (commit) source.goToSpread(target)
         committing = false
         dropFar()
         lifted = corner
@@ -247,7 +249,7 @@ Item {
     onPageWidthChanged: { cancelTurn(); body.settle(false) }
     onPageHeightChanged: cancelTurn()
     Connections {
-        target: reader
+        target: source
         function onLayoutChanged() { book.cancelTurn(); Qt.callLater(body.settle, false) }
         function onComicChanged() { book.cancelTurn(); book.dropFar(); book.resetZoom() }
     }
@@ -267,10 +269,10 @@ Item {
         readonly property int next: book.turning ? book.target : book.current
         // How far the book is towards the next spread; it glides along with the sheet.
         readonly property real along: !book.turning ? 0 : book.reversed ? 1 - book.progress : book.progress
-        readonly property bool restsLeft: reader.revision >= 0 && reader.pageAt(book.current, "left") >= 0
-        readonly property bool restsRight: reader.revision >= 0 && reader.pageAt(book.current, "right") >= 0
-        readonly property bool hasLeft: reader.revision >= 0 && reader.pageAt(next, "left") >= 0
-        readonly property bool hasRight: reader.revision >= 0 && reader.pageAt(next, "right") >= 0
+        readonly property bool restsLeft: source.revision >= 0 && source.pageAt(book.current, "left") >= 0
+        readonly property bool restsRight: source.revision >= 0 && source.pageAt(book.current, "right") >= 0
+        readonly property bool hasLeft: source.revision >= 0 && source.pageAt(next, "left") >= 0
+        readonly property bool hasRight: source.revision >= 0 && source.pageAt(next, "right") >= 0
         function shiftFor(left, right) { return left === right ? 0 : (right ? -0.5 : 0.5) * book.pageWidth }
         readonly property real restShift: shiftFor(restsLeft, restsRight)
         readonly property real shift: restShift + (shiftFor(hasLeft, hasRight) - restShift) * along + drift
@@ -285,11 +287,11 @@ Item {
         property real lastShift: 0
         property bool lastSingle: false
         function settle(glide) {
-            const same = lastSession === reader.session && lastSingle === book.single
+            const same = lastSession === source.session && lastSingle === book.single
             const from = lastShift + drift
             drifting.stop()
             drift = 0
-            lastSession = reader.session
+            lastSession = source.session
             lastSingle = book.single
             lastShift = restShift
             if (glide && same && !Theme.still && Math.abs(from - restShift) > 1) {
@@ -345,7 +347,7 @@ Item {
                 required property int index
                 readonly property bool onLeft: index >= 6
                 readonly property int depth: index % 6
-                readonly property real read: reader.spreadCount > 1 ? book.current / (reader.spreadCount - 1) : 0
+                readonly property real read: source.spreadCount > 1 ? book.current / (source.spreadCount - 1) : 0
                 readonly property real share: (onLeft !== book.rtl) ? read : 1 - read
                 visible: depth < Math.round(share * 6) && (onLeft ? body.restsLeft : body.restsRight)
                 opacity: Math.max(0, 14 * (onLeft ? body.leftPaper : body.rightPaper) - 13)
@@ -404,8 +406,9 @@ Item {
                     id: leftPage
                     onLeft: true
                     width: book.pageWidth; height: book.pageHeight
-                    page: reader.revision >= 0 ? reader.pageAt(layerItem.spread, "left") : -1
-                    session: reader.session
+                    page: source.revision >= 0 ? source.pageAt(layerItem.spread, "left") : -1
+                    session: source.session
+                    marks: book.marks
                     decodeHeight: layerItem.spread === book.current ? book.sharpHeight : book.decodeHeight
                     visible: exists && (layerItem.shows(true) || layerItem.leftFolds)
                     z: layerItem.leftFolds ? 2 : 0
@@ -420,8 +423,9 @@ Item {
                     onLeft: false
                     x: book.pageWidth
                     width: book.pageWidth; height: book.pageHeight
-                    page: reader.revision >= 0 ? reader.pageAt(layerItem.spread, "right") : -1
-                    session: reader.session
+                    page: source.revision >= 0 ? source.pageAt(layerItem.spread, "right") : -1
+                    session: source.session
+                    marks: book.marks
                     decodeHeight: layerItem.spread === book.current ? book.sharpHeight : book.decodeHeight
                     visible: exists && (layerItem.shows(false) || layerItem.rightFolds)
                     z: layerItem.rightFolds ? 2 : 0
@@ -549,18 +553,20 @@ Item {
             book.animateTo(turned !== book.reversed, Math.max(180, appSettings.animationMs * left), 0)
         }
         onCanceled: { book.panning = false; book.cancelTurn() }
+        // The wheel zooms around the pointer; with Shift it moves around a zoomed page.
         onWheel: event => {
-            if (event.modifiers & Qt.ControlModifier)
-                book.zoomTo(book.zoom * Math.pow(1.0015, event.angleDelta.y), event.x, event.y)
-            else if (book.zoomed)
-                book.panTo(book.panX + event.angleDelta.x, book.panY + event.angleDelta.y)
+            if (event.modifiers & Qt.ShiftModifier) {
+                if (book.zoomed) book.panTo(book.panX + event.angleDelta.x, book.panY + event.angleDelta.y)
+            } else {
+                book.zoomTo(book.zoom * Math.pow(1.0015, event.angleDelta.y || event.angleDelta.x), event.x, event.y)
+            }
         }
     }
 
     // Left at the saved place when the comic was opened at its cover.
     Ribbon {
         objectName: "readerRibbon"
-        readonly property int place: reader.revision >= 0 && reader.resumePage > 0 ? reader.resumePage : -1
+        readonly property int place: source.revision >= 0 && source.resumePage > 0 ? source.resumePage : -1
         page: place + 1
         size: Math.max(0.6, Math.min(1, book.pageHeight / 560))
         opacity: place > 0 && book.current === 0 && !book.turning && !book.zoomed ? 1 : 0
@@ -568,6 +574,6 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
         x: body.x + (body.restsRight ? book.pageWidth : 0) + book.pageWidth * 0.84 - width / 2
         y: body.y - 16 * size
-        onClicked: book.leapTo(reader.spreadOf(place))
+        onClicked: book.leapTo(source.spreadOf(place))
     }
 }

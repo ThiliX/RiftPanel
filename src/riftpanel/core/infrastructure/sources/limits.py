@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
-ARCHIVE_EXTENSIONS = frozenset({".cbz", ".zip"})
+ZIP_EXTENSIONS = frozenset({".cbz", ".zip"})
+RAR_EXTENSIONS = frozenset({".cbr", ".rar"})
+ARCHIVE_EXTENSIONS = ZIP_EXTENSIONS | RAR_EXTENSIONS
 
 
 @dataclass(frozen=True, slots=True)

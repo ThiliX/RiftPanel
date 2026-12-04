@@ -11,6 +11,7 @@ ApplicationWindow {
     width: 1280
     height: 800
     Component.onCompleted: {
+        atHome = appSettings.startScreen === "home"
         // Fit small screens, leaving room for the title bar.
         width = Math.max(minimumWidth, Math.min(width, Screen.desktopAvailableWidth - 40))
         height = Math.max(minimumHeight, Math.min(height, Screen.desktopAvailableHeight - 60))
@@ -23,7 +24,9 @@ ApplicationWindow {
 
     readonly property string currentScreen:
         importer.state === "scanning" || importer.state === "review" ? "import" : reader.isOpen ? "reader"
-        : library.selectedId > 0 ? "details" : library.empty ? "home" : atHome ? "start" : "library"
+        : library.selectedId > 0 ? "details" : atServer ? "server" : atDiscover ? "discover" : library.empty ? "home" : atHome ? "start" : "library"
+    property bool atDiscover: false   // finding free comics
+    property bool atServer: false     // browsing one of your own servers
     property bool atHome: true   // the home page, rather than the whole shelf
     readonly property var shelf: atHome ? startScreen : libraryScreen
     function showHome() { library.leaveSeries(); startScreen.go(0); atHome = true }
@@ -65,9 +68,6 @@ ApplicationWindow {
             readerScreen.forceActiveFocus()
             readerScreen.wake()
         }
-        // A pulse when a comic opens or closes.
-        if (currentScreen === "reader" || currentScreen === "details" || lastScreen === "reader")
-            energy.rippleFrom(width / 2, height / 2)
         const before = lastScreen
         lastScreen = currentScreen
         arrive.hold = 0
@@ -87,6 +87,7 @@ ApplicationWindow {
         if (after === "details" && (before === "library" || before === "start")) {
             const card = shelf.cardFor(id)
             off = card !== null && flight.fly(card.source, card.rect, open)
+            if (off) flight.fromAngle = card.angle ?? 0
         } else if (after === "details" && before === "reader") {
             const was = readerScreen.lastLayout
             off = was.spread ? flight.flyClosed(cover, was.rect, open, was.rtl)
@@ -99,6 +100,7 @@ ApplicationWindow {
             } else if (card) {
                 off = flight.fly(card.source, card.rect, readerScreen.bookRect(false))
             }
+            if (off) flight.fromAngle = card.angle ?? 0
         } else if (after === "reader" && before === "details") {
             if (readerScreen.opensToSpread) {
                 readerScreen.showPagesIn(flight)
@@ -109,7 +111,12 @@ ApplicationWindow {
         } else if ((after === "library" || after === "start") && before === "details") {
             const card = shelf.cardFor(leaving.id)
             off = card !== null && flight.fly(card.source, leaving.rect, card.rect, showing)
+            if (off) flight.toAngle = card.angle ?? 0
         }
+        // The tendrils sweep towards the comic as it opens or closes.
+        if (after === "details") energy.surgeTo(open.x + open.width / 2, open.y + open.height / 2)
+        else if (after === "reader" || before === "reader") energy.surgeTo(width / 2, height / 2)
+        else energy.settle()   // back home or to the shelf: no detour, straight into place
         detailsScreen.showFront()
         flight.landsOnDetails = off && after === "details"
         if (after === "details") leaving.id = id
@@ -137,15 +144,20 @@ ApplicationWindow {
         id: energy
         objectName: "energy"
         anchors.fill: parent
+        // On the home screen every tendril runs into the orb.
+        anchor: startScreen.orbCenter
+        pull: window.currentScreen === "start" && startScreen.showPortal && !settingsScreen.shown ? 1 : 0
         // Calm where you work, strongest on the welcome screen.
-        strength: ({ home: 1, start: 0.6, library: 0.4, details: 0.42, "import": 0.4, reader: 0.55 })[window.currentScreen]
-        spread: ({ home: 1, start: 0.15, library: 0.0, details: 0.0, "import": 0, reader: 0.3 })[window.currentScreen]
-        paused: readerScreen.turning
+        strength: settingsScreen.shown ? (settingsScreen.section === "look" ? 1 : 0.45)
+            : ({ home: 1, server: 0.35, discover: 0.35, start: 0.6, library: 0.4, details: 0.42, "import": 0.4, reader: 0.55 })[window.currentScreen]
+        spread: settingsScreen.shown ? 0.1 : ({ home: 1, server: 0, discover: 0, start: 0.15, library: 0.0, details: 0.0, "import": 0, reader: 0.3 })[window.currentScreen]
     }
 
     Item {
         id: screens
         anchors.fill: parent
+        // Hidden, not only covered: the settings show the background.
+        visible: settingsScreen.opacity < 1
         // Opening or closing a comic shows the bloom first, on clean space.
         SequentialAnimation {
             id: arrive
@@ -163,10 +175,27 @@ ApplicationWindow {
         function onComicChanged() { if (reader.isOpen) sounds.play("book_open") }
     }
 
+        DiscoverScreen {
+            id: discoverScreen
+            objectName: "discoverScreen"
+            anchors.fill: parent
+            visible: window.currentScreen === "discover"
+            onBackRequested: window.atDiscover = false
+            onInternetRequested: { settingsScreen.section = "internet"; settingsScreen.open() }
+            onDownloadsRequested: downloadsPanel.open()
+        }
+        ServerScreen {
+            objectName: "serverScreen"
+            anchors.fill: parent
+            visible: window.currentScreen === "server"
+            onBackRequested: window.atServer = false
+            onDownloadsRequested: downloadsPanel.open()
+        }
         HomeScreen {
             anchors.fill: parent
             visible: window.currentScreen === "home"
-            onSettingsRequested: settingsPanel.open()
+            onDiscoverRequested: window.atDiscover = true
+            onSettingsRequested: settingsScreen.open()
             onArchiveRequested: fileDialog.open()
             onFolderRequested: folderDialog.open()
         }
@@ -177,10 +206,19 @@ ApplicationWindow {
             anchors.fill: parent
             visible: window.currentScreen === "start"
             awayId: flight.flying && !flight.landsOnDetails && window.currentScreen === "start" ? leaving.id : 0
-            onSettingsRequested: settingsPanel.open()
+            onSettingsRequested: settingsScreen.open()
             onArchiveRequested: fileDialog.open()
             onFolderRequested: folderDialog.open()
+            onDiscoverRequested: window.atDiscover = true
             onLibraryRequested: { library.category = "all"; window.atHome = false }
+            onReadingRequested: { library.category = "reading"; window.atHome = false }
+            onDownloadsRequested: downloadsPanel.open()
+            onServersRequested: {
+                const list = servers.servers
+                if (list.length === 0) addServerDialog.start()
+                else if (list.length === 1) { servers.openServer(list[0].id); window.atServer = true }
+                else { library.category = "all"; window.atHome = false }   // the list is in the sidebar
+            }
             onSeriesRequested: id => { library.category = "all"; library.openSeries(id) }
         }
         LibraryScreen {
@@ -188,9 +226,12 @@ ApplicationWindow {
             awayId: flight.flying && !flight.landsOnDetails && window.currentScreen === "library" ? leaving.id : 0
             objectName: "libraryScreen"
             onHomeRequested: window.showHome()
+            onDiscoverRequested: window.atDiscover = true
+            onServerRequested: id => { servers.openServer(id); window.atServer = true }
+            onAddServerRequested: addServerDialog.start()
             anchors.fill: parent
             visible: window.currentScreen === "library"
-            onSettingsRequested: settingsPanel.open()
+            onSettingsRequested: settingsScreen.open()
             onArchiveRequested: fileDialog.open()
             onFolderRequested: folderDialog.open()
         }
@@ -198,6 +239,8 @@ ApplicationWindow {
             id: detailsScreen
             coverAway: flight.flying && flight.landsOnDetails
             objectName: "detailsScreen"
+            onInternetSettingsRequested: { settingsScreen.section = "internet"; settingsScreen.open() }
+            onDiscoverSearchRequested: words => { discover.query = words; library.select(0); window.atDiscover = true }
             anchors.fill: parent
             visible: window.currentScreen === "details"
         }
@@ -211,11 +254,19 @@ ApplicationWindow {
             anchors.fill: parent
             visible: window.currentScreen === "reader"
             isFullScreen: window.visibility === Window.FullScreen
-            onSettingsRequested: settingsPanel.open()
+            onSettingsRequested: quickSettings.open()
             onFullScreenRequested: window.toggleFullScreen()
             onCloseRequested: window.closeComic()
         }
 
+    }
+
+    SettingsScreen {
+        id: settingsScreen
+        objectName: "settingsScreen"
+        anchors.fill: parent
+        onComicRequested: id => { reader.close(); library.select(id) }
+        onClosed: if (reader.isOpen) readerScreen.forceActiveFocus()
     }
 
     BookFlight {
@@ -229,7 +280,7 @@ ApplicationWindow {
     DropArea {
         id: drop
         anchors.fill: parent
-        enabled: ["home", "start", "library", "details"].includes(window.currentScreen)
+        enabled: !settingsScreen.shown && ["home", "start", "library", "details", "discover", "server"].includes(window.currentScreen)
         onDropped: event => { if (event.hasUrls) importer.openUrl(event.urls[0]) }
         Rectangle {
             anchors.fill: parent
@@ -245,7 +296,7 @@ ApplicationWindow {
     FileDialog {
         id: fileDialog
         title: "Choose a comic archive"
-        nameFilters: ["Comic archives (*.cbz *.zip)"]
+        nameFilters: ["Comic archives (*.cbz *.zip *.cbr *.rar)"]
         onAccepted: importer.openUrl(selectedFile)
     }
 
@@ -281,9 +332,17 @@ ApplicationWindow {
             }
         }
     }
-    C.SettingsPanel {
-        id: settingsPanel
-        objectName: "settingsPanel"
-        onClosed: if (reader.isOpen) readerScreen.forceActiveFocus()
+    C.AddServerDialog { id: addServerDialog; objectName: "addServerDialog" }
+    Connections { target: servers; function onAdded(id) { servers.openServer(id); window.atServer = true } }
+    C.DownloadsPanel {
+        id: downloadsPanel
+        objectName: "downloadsPanel"
+        onComicRequested: id => library.select(id)
+    }
+    C.QuickSettings {
+        id: quickSettings
+        objectName: "quickSettings"
+        onClosed: if (settingsScreen.shown) settingsScreen.forceActiveFocus(); else if (reader.isOpen) readerScreen.forceActiveFocus()
+        onAllRequested: settingsScreen.open()
     }
 }

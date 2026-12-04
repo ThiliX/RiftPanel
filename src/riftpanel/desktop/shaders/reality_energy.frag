@@ -17,6 +17,8 @@ layout(std140, binding = 0) uniform buf {
     float spread;       // 1 = reach across the window, 0 = stay near the corners
     float ripple;       // 1 = just started, 0 = finished
     float glow;
+    vec2 anchor;        // the home screen's orb, 0..1 across the window
+    float pull;         // 0 = tendrils roam freely, 1 = every tendril runs into the orb
 };
 
 const vec3 VOID   = vec3(0.014, 0.016, 0.052);
@@ -98,24 +100,36 @@ vec3 tendril(float d, float x, float w, float seed, vec3 cool, vec3 warm) {
 // Distance to the curve y = f(x), corrected for its slope.
 #define ACROSS(F, X) ((p.y - F(X)) / sqrt(1.0 + pow((F((X) + 0.01) - F(X)) * 100.0, 2.0)))
 
+// How strongly a tendril at x bends towards the orb: most near it, little far away.
+float near_orb(float x) {
+    float ax = anchor.x * (resolution.x / resolution.y);
+    return pull * exp(-pow((x - ax) / 0.55, 2.0));
+}
+// Bends a curve so it runs through the orb's centre.
+#define TO_ORB(F0, X) (F0(X) + (anchor.y - F0(anchor.x * (resolution.x / resolution.y))) * near_orb(X))
+
 // The main sweep: low on the left, climbing away on the right.
-float sweep(float x) {
+float sweep0(float x) {
     float u = x / (resolution.x / resolution.y);
     return 1.02 - 0.13 * sin(u * 3.6 + 0.4) + (1.0 - spread) * 0.15 - 0.95 * pow(smoothstep(0.42, 1.12, u), 1.5)
          + 0.030 * sin(x * 2.2 - time * 0.16) + 0.014 * sin(x * 5.1 + time * 0.22);
 }
+float sweep(float x) { return TO_ORB(sweep0, x); }
 // An answering one: enters on the left and leaves through the top.
-float answer(float x) {
+float answer0(float x) {
     float u = x / (resolution.x / resolution.y);
     return 0.48 - (1.0 - spread) * 0.22 - 0.80 * smoothstep(-0.12, 0.60, u)
          + 0.030 * sin(x * 2.6 + time * 0.18) + 0.012 * sin(x * 6.0 - time * 0.25);
 }
+float answer(float x) { return TO_ORB(answer0, x); }
 // A thin branch that splits off the sweep and wanders out on the right.
-float branch(float x) {
+float branch0(float x) {
     float u = x / (resolution.x / resolution.y);
     return 0.97 + (1.0 - spread) * 0.13 - 0.34 * pow(smoothstep(0.40, 1.2, u), 2.0)
          + 0.034 * sin(x * 3.1 - time * 0.21 + 1.0);
 }
+
+float branch(float x) { return TO_ORB(branch0, x); }
 
 float grow(float u, float delay) {
     return smoothstep(0.0, 0.35, activation * 1.8 - delay - u);
@@ -161,6 +175,9 @@ void main() {
 
     // Keep the middle calm so text and covers stay readable.
     float calm = smoothstep(0.14, 0.40, max(abs(c.x), abs(c.y) * 0.95));
+    // ...except where they run into the orb, which should shine.
+    vec2 toOrb = (uv - anchor) * vec2(aspect, 1.0);
+    calm = max(calm, pull * exp(-dot(toOrb, toOrb) / 0.06));
     color += light * 1.25 * energy * (0.92 + 0.08 * sin(time * 0.7)) * mix(0.15, 1.0, calm);
 
     if (ripple > 0.001) {

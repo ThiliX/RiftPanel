@@ -10,6 +10,8 @@ Item {
     property rect from
     property rect to
     property real t: 0            // 0 = leaving, 1 = arrived
+    property real fromAngle: 0    // a tilted cover straightens (or tilts) on the way
+    property real toAngle: 0
     property real swing: 0        // 0 = closed, 1 = cover fully open
     property bool opens: false
     property bool closes: false
@@ -51,6 +53,8 @@ Item {
         loose = false
         spineRight = false
         backSource = ""
+        fromAngle = 0
+        toAngle = 0
         return true
     }
     function fly(picture, begin, end, showing) {
@@ -136,6 +140,7 @@ Item {
         width: root.from.width + (root.to.width - root.from.width) * root.t
         height: root.from.height + (root.to.height - root.from.height) * root.t
         scale: 1 + arc * 0.07 * (1 - root.swing)
+        rotation: root.fromAngle + (root.toAngle - root.fromAngle) * root.t
         transform: Rotation {
             origin.x: bookItem.width / 2
             origin.y: bookItem.height / 2
