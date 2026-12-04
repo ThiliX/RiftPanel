@@ -120,7 +120,7 @@ class MaintenanceViewModel(QObject):
                 self._result = (
                     "All your comic files are in place." if not count
                     else f"{count} {'comic is' if count == 1 else 'comics are'} missing."
-                    " Open one, then use Find folder or Find CBZ or ZIP."
+                    " Open one, then use Find folder or Find comic file."
                 )
 
             return show

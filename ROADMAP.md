@@ -11,3 +11,11 @@
   - [x] Spread calculation, one/two-page modes, right to left, full screen (built early)
 - [x] **6. Polish and release**: performance, accessibility, Windows installer, clean-PC check
 - [x] **7. Reality-energy theme**: moving background, new colors and interactions
+- [x] **8. Safe internet base**: one guarded way online, off by default, approved services only, limits, saved keys locked by Windows
+- [x] **9. Discover**: search, results and details for Pepper&Carrot and a hand-checked list from the Internet Archive
+- [x] **10. Download manager**: progress, pause, resume, cancel, straight into the library
+- [x] **11. More legal results**: wider Internet Archive search with several copyright checks
+- [x] **12. Your own servers**: Komga, Kavita and other OPDS servers
+- [x] **13. Comic information**: Metron, with the user's own token
+- [x] **14. Find it elsewhere**: links to shops, libraries and free sites
+- [x] **15. Test and release**: full testing, privacy notes, version 2.0.0

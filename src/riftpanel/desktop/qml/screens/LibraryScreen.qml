@@ -9,6 +9,9 @@ Item {
     signal archiveRequested()
     signal folderRequested()
     signal homeRequested()
+    signal discoverRequested()
+    signal serverRequested(string id)
+    signal addServerRequested()
     property int awayId: 0   // this comic is still flying back to the shelf
     // Where a comic's cover is on screen, or nothing when it is out of view.
     function cardFor(id) {
@@ -59,6 +62,7 @@ Item {
                 width: parent.width
                 spacing: 2
                 C.SideItem { objectName: "homeItem"; width: list.width; text: "Home"; onClicked: screen.homeRequested() }
+                C.SideItem { objectName: "discoverItem"; width: list.width; text: "Discover free comics"; onClicked: screen.discoverRequested() }
                 Repeater {
                     model: [
                         { text: "All comics", value: "all" }, { text: "Recently added", value: "added" },
@@ -72,6 +76,30 @@ Item {
                         detail: modelData.value === "all" ? library.total : ""
                         active: library.category === modelData.value
                         onClicked: library.category = modelData.value
+                    }
+                }
+                Item {
+                    width: parent.width; height: 52
+                    C.Label {
+                        x: 14
+                        anchors { bottom: parent.bottom; bottomMargin: 9 }
+                        text: "Your servers"; color: C.Theme.textSoft; font.pixelSize: 13
+                    }
+                    C.IconButton {
+                        objectName: "addServerButton"
+                        anchors { right: parent.right; bottom: parent.bottom }
+                        iconName: "plus"; hint: "Add your comic server (Komga, Kavita, OPDS)"
+                        onClicked: screen.addServerRequested()
+                    }
+                }
+                Repeater {
+                    model: servers.servers
+                    C.SideItem {
+                        required property var modelData
+                        width: list.width
+                        text: modelData.name
+                        detail: modelData.host
+                        onClicked: screen.serverRequested(modelData.id)
                     }
                 }
                 Item {
@@ -154,7 +182,7 @@ Item {
                 spacing: 10
                 C.AppButton { visible: screen.width >= 800; iconName: "folder"; text: "Folder"; Accessible.name: "Import folder"; onClicked: screen.folderRequested() }
                 C.IconButton { visible: screen.width < 800; width: 44; height: 44; iconName: "folder"; hint: "Import folder"; onClicked: screen.folderRequested() }
-                C.AppButton { primary: true; iconName: "archive"; text: "Import"; Accessible.name: "Import CBZ or ZIP"; onClicked: screen.archiveRequested() }
+                C.AppButton { primary: true; iconName: "archive"; text: "Import"; Accessible.name: "Import CBZ, ZIP, CBR or RAR"; onClicked: screen.archiveRequested() }
             }
         }
 

@@ -9,6 +9,7 @@ Item {
     property int session: 0
     property int decodeHeight: 0
     property real shade: 0
+    property bool marks: true
     property int loadedPage: -1
     readonly property bool exists: page >= 0
 
@@ -55,7 +56,7 @@ Item {
     }
     // Bookmark ribbon, on the outer edge.
     Image {
-        visible: face.exists && bookmarks.revision >= 0 && bookmarks.isMarked(face.page)
+        visible: face.marks && face.exists && bookmarks.revision >= 0 && bookmarks.isMarked(face.page)
         width: parent.height * 0.05; height: width
         sourceSize: Qt.size(96, 96)
         x: face.onLeft ? width * 0.5 : parent.width - width * 1.5

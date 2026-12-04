@@ -2,7 +2,7 @@
 
 import pytest
 from conftest import image_bytes
-from PySide6.QtCore import Q_ARG, QEventLoop, QMetaObject, QObject, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import Q_ARG, QEvent, QEventLoop, QMetaObject, QObject, QPoint, Qt, QTimer, QUrl
 from PySide6.QtGui import QGuiApplication, QWindow
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
@@ -449,6 +449,56 @@ def test_wheel_zoom_keeps_the_point_under_the_mouse(ui, comic_folder):
     assert ui.book.property("zoom") == 1 and ui.book.property("panX") == 0
 
 
+def test_the_mouse_wheel_zooms_and_shift_moves_around(ui, comic_folder):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QGuiApplication, QWheelEvent
+
+    ui.read(comic_folder)
+    ui.turn(1)
+
+    def roll(steps, modifiers=Qt.KeyboardModifier.NoModifier):
+        at = QPointF(640, 400)
+        event = QWheelEvent(at, ui.window.mapToGlobal(at), QPoint(), QPoint(0, 120 * steps),
+                            Qt.MouseButton.NoButton, modifiers, Qt.ScrollPhase.NoScrollPhase, False)
+        QGuiApplication.sendEvent(ui.window, event)
+        wait(50)
+
+    roll(2)
+    zoom = ui.book.property("zoom")
+    assert zoom > 1.3
+    before = ui.book.property("panY")
+    roll(-1, Qt.KeyboardModifier.ShiftModifier)
+    assert ui.book.property("zoom") == zoom and ui.book.property("panY") != before  # moved, not zoomed
+    roll(-10)
+    assert ui.book.property("zoom") == 1
+
+
+def test_the_mouse_back_button_goes_back(ui, comic_folder):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QGuiApplication, QMouseEvent
+
+    def back():
+        at = QPointF(600, 400)
+        for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            QGuiApplication.sendEvent(ui.window, QMouseEvent(kind, at, ui.window.mapToGlobal(at), Qt.MouseButton.BackButton,
+                                                             Qt.MouseButton.BackButton, Qt.KeyboardModifier.NoModifier))
+        wait(300)
+
+    add(ui, comic_folder)
+    ui.app.library.select(0)
+    wait(200)
+    ui.app.library.select(ui.app.library.property("home")[0]["id"])
+    wait(300)
+    assert ui.screen == "details"
+    back()
+    assert ui.screen != "details"
+    ui.app.library.read(ui.app.library.property("home")[0]["id"])
+    wait_until(lambda: ui.screen == "reader")
+    wait(300)
+    back()
+    wait_until(lambda: ui.screen != "reader")
+
+
 def test_bookmarks(qt, tmp_path, comic_folder):
     ui = Ui(tmp_path / "data")
     ui.read(comic_folder)
@@ -537,7 +587,7 @@ def test_previews_can_be_cleared(ui, comic_folder, tmp_path):
     open_organizer(ui, comic_folder)
     wait(500)
     job = ui.app.maintenance
-    QMetaObject.invokeMethod(ui.window.findChild(QObject, "settingsPanel"), "open")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "settingsScreen"), "open")
     wait_until(lambda: not job.property("busy"))
     assert list((tmp_path / "data/thumbnails").glob("*.jpg"))
     job.clearPreviews()
@@ -582,6 +632,16 @@ def test_energy_follows_the_screen_and_settings(ui, comic_folder):
     ui.app.settings.set_value("energy_speed", -1)
     assert ui.app.settings.value("energy_intensity") == 1.0
     assert ui.app.settings.value("energy_speed") == 0.0
+
+
+def test_energy_stays_awake_when_motion_is_switched(ui):
+    energy = ui.window.findChild(QObject, "energy")
+    ui.app.settings.set_value("reduce_motion", True)  # while it is still waking up
+    assert energy.property("activation") == 1
+    for reduce in (False, True, False, True, True, False):
+        ui.app.settings.set_value("reduce_motion", reduce)
+        wait(60)
+        assert energy.property("activation") == 1
 
 
 def test_screens_end_fully_visible(ui, comic_folder):
@@ -818,3 +878,186 @@ def test_home_page(ui, make_zip, comic_folder):
     ui.window.resize(660, 500)
     wait(200)
     assert ui.window.findChild(QObject, "allComics").property("visible")
+
+
+def test_the_gateway_tiles_lead_everywhere(ui, comic_folder):
+    add(ui, comic_folder)
+    lib = ui.app.library
+    lib.read(lib.property("home")[0]["id"])
+    wait_until(lambda: ui.screen == "reader")
+    ui.app.reader.close()
+    lib.select(0)
+    ui.window.setProperty("atHome", True)
+    wait(300)
+    assert ui.screen == "start"
+
+    def press(name):
+        QMetaObject.invokeMethod(ui.window.findChild(QObject, name), "clicked")
+        wait(150)
+
+    reading = ui.window.findChild(QObject, "startReading")
+    assert lib.property("reading") == 1 and "1 in progress" in reading.property("detail")
+    press("startReading")
+    assert ui.screen == "library" and lib.property("category") == "reading" and lib.property("count") == 1
+    ui.window.setProperty("atHome", True)
+    wait(150)
+    press("startServers")  # no servers yet: offers to add one
+    assert ui.window.findChild(QObject, "addServerDialog").property("opened")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "addServerDialog"), "close")
+    wait(150)
+    press("startDownloads")
+    assert ui.window.findChild(QObject, "downloadsPanel").property("visible")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "downloadsPanel"), "close")
+    wait(150)
+    press("startDiscover")
+    assert ui.screen == "discover"
+    ui.window.setProperty("atDiscover", False)
+    wait(150)
+    ui.window.resize(1280, 800)
+    wait(200)
+    assert ui.window.findChild(QObject, "startPortal").property("visible")
+    ui.window.resize(760, 520)
+    wait(200)
+    assert not ui.window.findChild(QObject, "startPortal").property("visible")  # no room: words and tiles only
+    assert ui.window.findChild(QObject, "startDock").property("visible")
+
+
+def test_find_it_elsewhere(ui, comic_folder):
+    add(ui, comic_folder)
+    lib = ui.app.library
+    lib.select(lib.property("home")[0]["id"])
+    wait(300)
+    assert ui.screen == "details"
+    detail = lib.property("detail")
+    assert detail["lookFor"] == "My Comic"
+    headings = [g["heading"] for g in detail["elsewhere"]]
+    assert headings == ["Borrow it free from your library", "Read or buy it", "In a comic shop"]
+    button = ui.window.findChild(QObject, "findElsewhere")
+    assert button.property("visible")
+    QMetaObject.invokeMethod(button, "clicked")
+    wait(300)
+    dialog = ui.window.findChild(QObject, "elsewhereDialog")
+    assert dialog.property("opened")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "elsewhereDiscover"), "clicked")
+    wait(400)
+    assert ui.screen == "discover" and ui.app.discover.property("query") == "My Comic"
+    assert ui.window.findChild(QObject, "discoverSearch").property("text") == "My Comic"
+
+
+def test_settings_studio(ui, comic_folder):
+    add(ui, comic_folder)
+    ui.app.library.select(0)
+    wait(200)
+    studio = ui.window.findChild(QObject, "settingsScreen")
+    QMetaObject.invokeMethod(studio, "open")
+    wait(500)
+    book = ui.window.findChild(QObject, "previewBook")
+    preview = ui.app.preview
+    assert ui.app.engine.urlInterceptors()  # the interface stays offline
+    assert book is not None and preview.property("pageCount") == 8 and not ui.app.reader.property("isOpen")
+    # the preview is the real book: it follows the settings
+    assert preview.property("pageLabel") == "1 / 8"
+    ui.app.settings.set_value("cover_alone", False)
+    assert preview.property("pageLabel") == "1\u20132 / 8"
+    ui.app.settings.set_value("page_mode", "single")
+    assert preview.property("singlePage") and preview.property("pageLabel") == "1 / 8"
+    reset = ui.window.findChild(QObject, "resetSection")
+    assert reset.property("visible")
+    QMetaObject.invokeMethod(reset, "clicked")
+    assert ui.app.settings.value("page_mode") == "double" and ui.app.settings.value("cover_alone")
+    assert not reset.property("visible")
+    for name in ("turn", "sound", "look", "library", "storage", "keys", "about", "turn"):
+        studio.setProperty("section", name)
+        wait(120)
+    studio.setProperty("section", "about")
+    assert ui.window.findChild(QObject, "maker") is not None
+    studio.setProperty("section", "turn")
+    wait(120)
+    assert ui.window.findChild(QObject, "settingsTitle").property("text") == "Page turn"
+    before = preview.property("spreadIndex")
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "previewTurn"), "clicked")
+    wait(500)
+    assert preview.property("spreadIndex") == before + 1
+    assert ui.app.library._position is None  # trying pages is not reading
+    ui.window.resize(660, 500)
+    wait(200)
+    ui.key(Qt.Key.Key_Escape)
+    wait(300)
+    assert not studio.property("shown") and not preview.property("isOpen") and ui.screen == "library"
+
+
+def test_quick_settings_while_reading(ui, comic_folder):
+    ui.read(comic_folder)
+    quick = ui.window.findChild(QObject, "quickSettings")
+    QMetaObject.invokeMethod(quick, "open")
+    wait(400)
+    ui.app.settings.set_value("page_mode", "single")
+    assert ui.app.reader.property("singlePage") and ui.screen == "reader"
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "allSettings"), "clicked")
+    wait(600)
+    studio = ui.window.findChild(QObject, "settingsScreen")
+    assert studio.property("shown") and not quick.property("opened")
+    ui.key(Qt.Key.Key_Escape)
+    wait(400)
+    assert ui.screen == "reader" and not studio.property("shown")
+    ui.key(Qt.Key.Key_Right)  # the keys work in the comic again
+    assert ui.label == "2 / 5"
+
+
+def test_start_screen_is_remembered(qt, tmp_path, comic_folder):
+    ui = Ui(tmp_path / "data")
+    add(ui, comic_folder)
+    ui.app.settings.set_value("start_screen", "library")
+    ui.window = None
+    ui.app.shutdown()
+    app = Application(tmp_path / "data")
+    assert app.load()
+    assert app.engine.rootObjects()[0].property("currentScreen") == "library"
+    app.shutdown()
+
+
+def test_discover_asks_before_going_online(ui):
+    assert ui.screen == "home"
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "homeDiscover"), "clicked")
+    wait(300)
+    assert ui.screen == "discover" and ui.app.discover.property("state") == "idle"
+    assert ui.window.findChild(QObject, "discoverOffline").property("visible")
+    ui.app.discover.load()  # does nothing while the internet is off
+    assert ui.app.discover.property("state") == "idle"
+    ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "home"
+
+
+def test_metron_suggestions_need_approval(ui, comic_folder):
+    from riftpanel.core.domain.metron import Candidate, IssueFacts
+
+    add(ui, comic_folder)
+    metron, lib = ui.app.metron, ui.app.library
+    comic_id = lib.property("selectedId")
+    metron.saveToken("bad token")  # spaces: refused, nothing saved
+    assert not metron.property("hasToken")
+    metron.saveToken("abc123")  # the internet is off, so it is only saved
+    assert metron.property("hasToken") and "abc123" not in (ui.app.secrets._path.read_text())
+    facts = IssueFacts(7, "My Series", 2, 1990, "4", "1990-05-01", "Pub", "A story.", ("One",),
+                       (("Writer", ("Ann Writer",)),), "https://metron.cloud/issue/x/")
+    service = metron._service
+    service.search = lambda series, number, year, cancelled=None: [Candidate(7, "My Series", 2, 1990, "4", "1990-05-01")]
+    service.issue = lambda issue_id, cancelled=None: facts
+    QMetaObject.invokeMethod(ui.window.findChild(QObject, "metronLookup"), "clicked")
+    wait(200)
+    assert metron.property("form")["series"]
+    metron.search("My Series", "4", "")
+    wait_until(lambda: metron.property("state") == "results")
+    metron.pick(7)
+    wait_until(lambda: metron.property("state") == "suggest")
+    rows = {r["key"]: r for r in metron.property("rows")}
+    assert rows["title"]["chosen"] is False  # it already has a title: only with a tick
+    assert rows["series"]["chosen"] and rows["credits"]["chosen"]  # empty: filled in
+    metron.toggle("description")
+    metron.toggle("description")
+    metron.apply()
+    detail = lib.property("detail")
+    assert detail["series"] == "My Series" and detail["issue"] == "4" and detail["title"] == "My Comic"
+    assert [c["names"] for c in ui.app.credits.property("items")] == ["Ann Writer"]
+    metron.removeToken()
+    assert not metron.property("hasToken")

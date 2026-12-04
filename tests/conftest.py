@@ -46,3 +46,10 @@ def no_text_reader(monkeypatch):
     from riftpanel.core.infrastructure.text import page_text
 
     monkeypatch.setattr(page_text, "read_pages", lambda pictures, cancelled=None: [])
+
+
+@pytest.fixture(autouse=True)
+def comics_folder(tmp_path, monkeypatch):
+    """Downloads never land in the real Documents folder."""
+    monkeypatch.setenv("RIFTPANEL_COMICS", str(tmp_path / "Downloaded comics"))
+    monkeypatch.setenv("RIFTPANEL_RAR_CACHE", str(tmp_path / "rar cache"))  # unpacked CBR files

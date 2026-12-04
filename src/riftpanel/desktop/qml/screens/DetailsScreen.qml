@@ -49,9 +49,20 @@ FocusScope {
     onVisibleChanged: if (visible) readButton.forceActiveFocus()
 
     FolderDialog { id: folderDialog; title: "Find this comic's folder"; onAccepted: library.relink(selectedFolder) }
-    FileDialog { id: fileDialog; title: "Find this comic's file"; nameFilters: ["Comic archives (*.cbz *.zip)"]; onAccepted: library.relink(selectedFile) }
+    FileDialog { id: fileDialog; title: "Find this comic's file"; nameFilters: ["Comic archives (*.cbz *.zip *.cbr *.rar)"]; onAccepted: library.relink(selectedFile) }
     C.NameDialog { id: nameDialog }
     C.CreditsDialog { id: creditsDialog }
+    signal internetSettingsRequested()
+    signal discoverSearchRequested(string words)
+    C.ElsewhereDialog {
+        id: elsewhereDialog
+        objectName: "elsewhereDialog"
+        groups: library.detail.elsewhere ?? []
+        lookFor: library.detail.lookFor ?? ""
+        onDiscoverRequested: words => screen.discoverSearchRequested(words)
+    }
+    C.SendDialog { id: sendDialog; objectName: "sendDialog" }
+    C.MetronDialog { id: metronDialog; objectName: "metronDialog"; onSettingsRequested: screen.internetSettingsRequested() }
     C.ConfirmDialog {
         id: removeDialog
         objectName: "removeDialog"
@@ -334,6 +345,9 @@ FocusScope {
                     width: parent.width
                     spacing: 10
                     C.AppButton { implicitHeight: 38; iconName: "edit"; text: "Edit pages and details"; onClicked: importer.edit(library.selectedId) }
+                    C.AppButton { objectName: "sendToServer"; visible: servers.servers.length > 0; implicitHeight: 38; iconName: "folder"; text: "Send to my server"; onClicked: sendDialog.start(library.selectedId) }
+                    C.AppButton { objectName: "findElsewhere"; visible: (library.detail.elsewhere ?? []).length > 0; implicitHeight: 38; iconName: "search"; text: "Find it elsewhere"; onClicked: elsewhereDialog.open() }
+                    C.AppButton { objectName: "metronLookup"; implicitHeight: 38; iconName: "globe"; text: "Look up on Metron"; onClicked: metronDialog.start(library.selectedId) }
                     C.AppButton { implicitHeight: 38; iconName: "trash"; text: "Remove"; onClicked: removeDialog.open() }
                 }
                 C.Label { text: "Files moved?"; color: C.Theme.textSoft; font.pixelSize: 13 }
@@ -341,7 +355,7 @@ FocusScope {
                     width: parent.width
                     spacing: 10
                     C.AppButton { implicitHeight: 38; iconName: "folder"; text: "Find folder"; onClicked: folderDialog.open() }
-                    C.AppButton { implicitHeight: 38; iconName: "archive"; text: "Find CBZ or ZIP"; onClicked: fileDialog.open() }
+                    C.AppButton { implicitHeight: 38; iconName: "archive"; text: "Find comic file"; onClicked: fileDialog.open() }
                 }
             }
         }

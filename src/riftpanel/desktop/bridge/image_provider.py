@@ -26,16 +26,22 @@ def to_qimage(image: DecodedImage) -> QImage:
 
 
 class PageImageProvider(QQuickImageProvider):
-    def __init__(self, loader: PageLoader) -> None:
+    def __init__(self, loader: PageLoader, discover=None, servers=None) -> None:
         super().__init__(
             QQuickImageProvider.ImageType.Image,
             QQuickImageProvider.Flag.ForceAsynchronousImageLoading,
         )
         self._loader = loader
+        self._discover = discover
+        self._servers = servers
 
     def requestImage(self, image_id: str, size: QSize, requested: QSize) -> QImage:  # noqa: N802
         """Runs on Qt's image thread. An empty image makes QML show its error state."""
         try:
+            if image_id.startswith("server/") and self._servers is not None:
+                return to_qimage(self._servers.cover(image_id.split("/")[1]))
+            if image_id.startswith("discover/") and self._discover is not None:
+                return to_qimage(self._discover.cover(image_id.split("/")[1]))
             if image_id.startswith(("cover/", "back/", "wide/")):
                 side, comic_id, *_ = image_id.split("/")
                 return to_qimage(self._loader.cover(int(comic_id), back=side == "back", wide=side == "wide"))

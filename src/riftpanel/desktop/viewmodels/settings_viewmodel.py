@@ -6,7 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from ...core.infrastructure.settings.app_settings import AppSettings
+from ...core.infrastructure.settings.app_settings import DEFAULTS, SECTIONS, AppSettings
 
 
 def _setting(key: str, kind: type, notify: Signal) -> Property:
@@ -34,6 +34,22 @@ class SettingsViewModel(QObject):
         if self._store.set(key, value):
             self._timer.start()
             self.changed.emit()
+
+    @Slot(str)
+    def reset(self, section: str) -> None:
+        """Put one section back to its defaults."""
+        changed = [self._store.set(key, DEFAULTS[key]) for key in SECTIONS.get(section, ())]
+        if any(changed):
+            self._timer.start()
+            self.changed.emit()
+
+    def _modified(self) -> list[str]:
+        return [name for name, keys in SECTIONS.items() if any(self.value(k) != DEFAULTS[k] for k in keys)]
+
+    modified = Property("QStringList", _modified, notify=changed)
+    downloadFolder = _setting("download_folder", str, changed)
+    internetEnabled = _setting("internet_enabled", bool, changed)
+    startScreen = _setting("start_screen", str, changed)
 
     @Slot()
     def flush(self) -> None:

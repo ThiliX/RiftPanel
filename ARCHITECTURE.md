@@ -60,6 +60,24 @@ Archives are never extracted. RiftPanel refuses unsafe paths, encrypted or dupli
 
 `RealityEnergyBackground.qml` draws one shader (`reality_energy.frag`) behind all screens. Each screen only sets how strong it is and how far it reaches in. It updates 30 times a second, and stops while a page turns, when the window is inactive or minimized, when it is switched off, and with reduced motion. Without a graphics card a plain gradient is used. All shapes are computed, so there are no image assets. Colors live in `Theme.qml`; green is kept for small marks on selected things.
 
+## CBR and RAR
+
+`rar_source.py` reads RAR with Windows' own `tar.exe` (bsdtar), never another tar on the PATH. The listing is checked against the same limits as ZIP, then the comic is unpacked once into a cache folder in Temp; the four most recently used stay. Tests build stored RAR5 files with `tests/rar5.py`, because nothing free can write RAR.
+
+## Internet
+
+Everything online goes through `InternetService`, which asks one `QtTransport` for one request at a time. `qt_transport.py` is the only module that may open a connection, and a test enforces this.
+
+- It is off until the user turns it on. Turning it off also stops requests that are running.
+- `SERVICES` in `core/domain/network.py` lists every approved service. Addresses must be https, on a listed host, and are checked again after each redirect. A key is never sent on to another host.
+- Windows' own security (Schannel) makes the connection, so OpenSSL is not needed. A bad certificate always stops it.
+- Answers and downloads have size limits. Downloads are checked for size and checksum, and get their real name only when complete.
+- Requests are paced per service, wait when asked to, and are tried three times at most.
+- There are no cookies, no cache and no saved sign-ins.
+- QML has no internet access at all (`local_only.py`), so an address inside a comic's data can't cause a request.
+- Keys are locked with Windows data protection in `keys.json`. They only open for the same Windows user on the same PC.
+- Discover's wider Internet Archive search (`archive_listing` in `core/domain/discover.py`) never trusts what an uploader typed. A result must be scanned by a library or museum (scanning centre and contributor set, no self-upload or lending collection), unrestricted, and every date on it, including any year in its title, must be public domain in the US (95 years, moving every 1 January). The item's own record is checked again before it downloads, also when a download continues after a restart.
+
 ## Windows package
 
 `packaging/build.py` runs PyInstaller, leaves out unused Qt parts, and makes a ZIP and an MSI. `make_msi.py` (with `msi_screens.py`) writes the MSI with Python's own `msilib`, which Python 3.13 removed. The upgrade code in it must never change. Upgrades copy every file (`REINSTALLMODE=amus`) because Windows would otherwise skip unchanged files and then delete them with the old version.

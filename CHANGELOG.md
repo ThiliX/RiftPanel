@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.0.0
+
+- The bookmark sound is now a real page flick, from the same recording as the opening sound
+- Find it elsewhere: on a comic's page, legal places to get it. Borrow it free from your library (Libby, hoopla), read or buy it (Kindle and ComiXology, and Marvel's or DC's own service when the comic is theirs), find a comic shop, or search Discover. Links open in your browser
+- CBR and RAR comics open, using the archive tool built into Windows 11
+- The mouse wheel zooms the page around the pointer; Shift and the wheel moves around a zoomed page
+- The mouse's back button goes back, like Esc
+- Opening or closing a comic sends the background's tendrils sweeping towards it, instead of a ring of light
+- A new home: the rift gateway. The book you're reading glows inside an energy sphere, with wisps of light streaming out of it and a gentle breathing glow; the background's tendrils all run into it, and clicking it sends out a pulse of light before the cover flies to its page. There is a labelled tile for every part of RiftPanel (All comics, Reading, Discover, Your servers, Downloads and Add comic) and your books below
+- New settings screen: sections with a live preview of a book you can turn, sounds you can play, and your covers
+- About shows who made RiftPanel and its sounds
+- Quick settings while reading, a reset for each section, and a choice to start on Home or All comics
+- Fixed: turning Reduce motion off made the background's energy disappear until the next start
+- Internet settings: off until you turn it on, with the list of places RiftPanel may contact (groundwork for finding comics)
+- Discover: find free comics (Pepper&Carrot and hand-checked public domain classics), see why each may be shared, and download one into your library
+- Look up on Metron: with your own free token, fill in a comic's series, issue, description and credits, choosing what to keep
+- Downloads: a queue with pause, resume and cancel that carries on after a restart; finished comics go straight into your library, and you can choose the folder
+- New from Marvel and DC in Discover, through your Metron token, with where to read each one; Discover covers load several at a time
+- Your own comic servers: add Komga, Kavita, Calibre or any OPDS catalog, browse and search it, and download books into your library
+- Send to my server: copy a comic into the folder your Komga, Kavita or Calibre server watches
+- Wider Discover search: typing also searches library and museum scans on the Internet Archive. A result is only shown when a library scanned it, every date on it is old enough to be public domain, and the Internet Archive doesn't restrict it; it's checked again before downloading
+- Fixed: choosing a folder on a sleeping or disconnected network drive could freeze the window
+- If the window ever stops responding, RiftPanel writes where it was stuck to crash.txt
+
 ## 1.3.0
 
 - A home page: the book you are reading on a big screen, your other books in a row below, and a way to all comics

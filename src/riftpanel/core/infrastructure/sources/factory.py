@@ -9,7 +9,8 @@ from ...domain.books import split_location
 from ...domain.exceptions import SourceUnavailableError, UnsupportedSourceError
 from .archive_source import ArchivePageSource
 from .folder_source import FolderPageSource
-from .limits import ARCHIVE_EXTENSIONS, SourceLimits
+from .limits import RAR_EXTENSIONS, ZIP_EXTENSIONS, SourceLimits
+from .rar_source import RarPageSource
 
 
 def open_source(path: str | Path, limits: SourceLimits | None = None) -> PageSource:
@@ -21,6 +22,8 @@ def open_source(path: str | Path, limits: SourceLimits | None = None) -> PageSou
         return FolderPageSource(path, limits, folder)
     if not path.exists():
         raise SourceUnavailableError(f"Nothing was found at {path}")
-    if path.suffix.lower() in ARCHIVE_EXTENSIONS:
+    if path.suffix.lower() in ZIP_EXTENSIONS:
         return ArchivePageSource(path, limits, folder)
-    raise UnsupportedSourceError("RiftPanel opens image folders, CBZ files and ZIP files.")
+    if path.suffix.lower() in RAR_EXTENSIONS:
+        return RarPageSource(path, limits, folder)
+    raise UnsupportedSourceError("RiftPanel opens image folders and CBZ, ZIP, CBR and RAR files.")

@@ -24,14 +24,30 @@ def _log_unexpected(kind, error, trace) -> None:
     logging.getLogger(__name__).error("Unexpected error", exc_info=(kind, error, trace))
 
 
+def _trace_crashes(data) -> None:
+    """If the app ever crashes inside Qt, write where each thread was to crash.txt."""
+    try:
+        import faulthandler
+
+        global _CRASH_FILE
+        _CRASH_FILE = (data / "crash.txt").open("w", encoding="utf-8")
+        faulthandler.enable(_CRASH_FILE, all_threads=True)
+    except (OSError, RuntimeError):
+        pass
+
+
+_CRASH_FILE = None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="riftpanel", description="RiftPanel - Stories Beyond Reality.")
-    parser.add_argument("comic", nargs="?", help="image folder, CBZ or ZIP to open")
+    parser.add_argument("comic", nargs="?", help="image folder, CBZ, ZIP, CBR or RAR to open")
     parser.add_argument("--version", action="version", version=__version__)
     arguments = parser.parse_args(argv)
 
     data = data_directory()
     configure_logging(data)
+    _trace_crashes(data)
     sys.excepthook = _log_unexpected
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("RiftPanel")
@@ -39,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(QIcon(str(RESOURCES / "icons/riftpanel.svg")))
     QQuickStyle.setStyle("Basic")
 
+    watch = None
+    if _CRASH_FILE is not None:
+        from .desktop.freeze_watch import FreezeWatch
+
+        watch = FreezeWatch(_CRASH_FILE, parent=app)
     application = Application(data)
     if not application.load():
         logging.getLogger(__name__).critical("The interface could not be loaded.")
@@ -50,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return app.exec()
     finally:
+        if watch is not None:
+            watch.stop()
         application.shutdown()
 
 
