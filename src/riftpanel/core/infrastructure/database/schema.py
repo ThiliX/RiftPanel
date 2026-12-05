@@ -66,4 +66,11 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX bookmarks_comic ON bookmarks(comic_id);
     """,
+    # 3: pages read each day (the user's own local date), for the reading stats on Home
+    """
+    CREATE TABLE reading_days (
+        day TEXT PRIMARY KEY,  -- YYYY-MM-DD
+        pages INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+    """,
 )

@@ -6,7 +6,7 @@ import logging
 import threading
 import zlib
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from PySide6.QtCore import (
     Property,
@@ -27,6 +27,7 @@ from ...core.domain.enums import ReadingDirection
 from ...core.domain.exceptions import LibraryError, RiftPanelError
 from ...core.domain.books import find_books, split_location
 from ...core.domain.elsewhere import GROUPS, places, search_words
+from ...core.domain.stats import ReadingStats, pages_turned
 from ...core.domain.library import (
     Category,
     ComicSummary,
@@ -159,6 +160,9 @@ class LibraryViewModel(QObject):
 
         self.backs: Callable[[Comic, Page | None], Page | None] = lambda comic, cover: None
         self._position: tuple[int, int, bool] | None = None
+        self._last_page: dict[int, int] = {}  # where each open comic was, to count the pages turned
+        self._turned = 0  # pages read since the last save
+        self._stats = ReadingStats()
         self._saver = QTimer(self, singleShot=True, interval=400)
         self._saver.timeout.connect(self.flush)
         reader.positionChanged.connect(self._on_position)
@@ -183,6 +187,7 @@ class LibraryViewModel(QObject):
         try:
             self._all = self._service.summaries()
             self._collections = self._service.collections()
+            self._stats = self._service.stats()
         except LibraryError as error:
             self.notify(str(error))
             return
@@ -283,7 +288,18 @@ class LibraryViewModel(QObject):
             for p in picks(self._all)
         ]
 
+    def _stats_map(self) -> dict:
+        s = self._stats
+        today = self._service.today()
+        return {
+            "anything": s.anything, "pagesToday": s.pages_today, "pagesWeek": s.pages_week,
+            "streak": s.streak, "bestStreak": s.best_streak, "finished": s.finished,
+            "finishedThisYear": s.finished_this_year, "week": list(s.week),
+            "days": ["MTWTFSS"[(today - timedelta(days=back)).weekday()] for back in range(6, -1, -1)],
+        }
+
     home = Property("QVariantList", _home, notify=changed)
+    stats = Property("QVariantMap", _stats_map, notify=changed)
     model = Property(QObject, lambda self: self._model, constant=True)
     warning = Property(str, lambda self: self._warning, constant=True)
     notice = Property(str, lambda self: self._notice, notify=noticeChanged)
@@ -499,6 +515,9 @@ class LibraryViewModel(QObject):
     # -- progress -----------------------------------------------------------------
     @Slot(int, int, bool)
     def _on_position(self, comic_id: int, page: int, at_end: bool) -> None:
+        if comic_id in self._last_page:
+            self._turned += pages_turned(self._last_page[comic_id], page)
+        self._last_page[comic_id] = page
         self._position = (comic_id, page, at_end)
         self._saver.start()
 
@@ -508,9 +527,15 @@ class LibraryViewModel(QObject):
         position, self._position = self._position, None
         if position:
             self._try(lambda: self._service.save_position(*position))
+        turned, self._turned = self._turned, 0
+        if turned:
+            self._try(lambda: self._service.record_pages(turned))
 
     @Slot()
     def _on_reader(self) -> None:
-        if not self._reader.property("isOpen"):
-            self.flush()
-            self.refresh()
+        if self._reader.property("isOpen"):  # where reading starts, so the first turn counts too
+            self._last_page[self._reader.property("comicId")] = self._reader.first_page
+            return
+        self._last_page.clear()
+        self.flush()
+        self.refresh()

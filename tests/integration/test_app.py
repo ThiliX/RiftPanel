@@ -1118,3 +1118,22 @@ def test_metron_suggestions_need_approval(ui, comic_folder):
     assert [c["names"] for c in ui.app.credits.property("items")] == ["Ann Writer"]
     metron.removeToken()
     assert not metron.property("hasToken")
+
+
+def test_pages_read_show_on_home(ui, comic_folder):
+    lib = ui.app.library
+    assert lib.property("stats")["anything"] is False
+    ui.read(comic_folder)
+    ui.turn(1)   # the cover: 1 page
+    ui.turn(1)   # a spread: 2 pages
+    ui.turn(-1)  # going back reads nothing new
+    ui.app.reader.close()
+    wait_until(lambda: lib.property("stats")["pagesToday"] == 3)
+    stats = lib.property("stats")
+    assert stats["streak"] == 1 and stats["week"][-1] == 3 and len(stats["days"]) == 7
+    for _ in range(3):
+        if ui.screen != "start":
+            ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "start"
+    strip = ui.window.findChild(QObject, "startStats")
+    assert strip is not None and strip.property("visible")

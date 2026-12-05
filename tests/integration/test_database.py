@@ -272,3 +272,35 @@ def test_version_1_library_upgrades(path):
     library.toggle_bookmark(id_, [0])
     assert library.bookmarks(id_) and path.with_suffix(".v1.bak").exists()
     db.close()
+
+
+def test_reading_stats_are_kept(path):
+    from datetime import date
+
+    days = iter([date(2026, 3, 1), date(2026, 3, 1), date(2026, 3, 2), date(2026, 3, 2)])
+    db = Database(path)
+    library = LibraryService(SqliteComicRepository(db), Clock(), lambda: next(days, date(2026, 3, 2)))
+    library.record_pages(5)
+    library.record_pages(3)  # the same day adds up
+    library.record_pages(0)  # nothing to record
+    library.record_pages(4)
+    id_ = library.add(make())
+    library.save_position(id_, 4, at_end=True)
+    db.close()
+
+    db = Database(path)
+    again = LibraryService(SqliteComicRepository(db), Clock(), lambda: date(2026, 3, 2))
+    stats = again.stats()
+    assert stats.week[-2:] == (8, 4) and stats.streak == 2 and stats.finished == 1
+    again.remove(id_)
+    assert again.stats().finished == 0 and again.stats().pages_week == 12  # pages read stay read
+    db.close()
+
+
+def test_version_2_library_upgrades_to_reading_stats(path):
+    old = Database(path, MIGRATIONS[:2])
+    old.close()
+    db = Database(path)
+    LibraryService(SqliteComicRepository(db)).record_pages(2)
+    assert db.version == len(MIGRATIONS) and path.with_suffix(".v2.bak").exists()
+    db.close()

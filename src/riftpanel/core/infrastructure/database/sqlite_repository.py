@@ -226,6 +226,24 @@ class SqliteComicRepository:
                  progress.completion_date, comic_id),
             )
 
+    # -- reading stats ---------------------------------------------------------------
+    def add_pages_read(self, day: str, pages: int) -> None:
+        with self._db.transaction() as tx:
+            tx.execute(
+                "INSERT INTO reading_days (day, pages) VALUES (?, ?)"
+                " ON CONFLICT (day) DO UPDATE SET pages = pages + excluded.pages",
+                (day, pages),
+            )
+
+    def pages_by_day(self) -> dict[str, int]:
+        return {row["day"]: row["pages"] for row in self._db.query("SELECT day, pages FROM reading_days")}
+
+    def finish_dates(self) -> list[str]:
+        rows = self._db.query(
+            "SELECT completion_date FROM reading_progress WHERE completed AND completion_date IS NOT NULL"
+        )
+        return [row["completion_date"] for row in rows]
+
     def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
         with self._db.transaction() as tx:
             tx.execute(

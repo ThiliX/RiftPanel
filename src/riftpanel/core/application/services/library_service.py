@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from ...domain.books import find_books, join_location, separate, split_location
 from ...domain.enums import ReadingDirection
 from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
 from ...domain.library import Bookmark, Collection, ComicSummary
 from ...domain.models import Comic
+from ...domain.stats import ReadingStats, reading_stats
 from ..ports.comic_repository import ComicRepository
 from ..ports.page_source import PageSource
 
@@ -20,9 +21,11 @@ def utc_now() -> str:
 
 
 class LibraryService:
-    def __init__(self, repository: ComicRepository, clock: Callable[[], str] = utc_now) -> None:
+    def __init__(self, repository: ComicRepository, clock: Callable[[], str] = utc_now,
+                 today: Callable[[], date] = date.today) -> None:
         self._repository = repository
         self._clock = clock
+        self._today = today  # the user's own date, so a streak follows their days, not UTC's
 
     def summaries(self) -> list[ComicSummary]:
         return self._repository.summaries()
@@ -110,6 +113,23 @@ class LibraryService:
             new = replace(new, completed=True, completion_date=self._clock())
         if new != old:
             self._repository.save_progress(comic_id, new)
+
+    # -- reading stats --------------------------------------------------------
+    def today(self) -> date:
+        return self._today()
+
+    def record_pages(self, pages: int) -> None:
+        if pages > 0:
+            self._repository.add_pages_read(self._today().isoformat(), pages)
+
+    def stats(self) -> ReadingStats:
+        finished: list[date | None] = []
+        for text in self._repository.finish_dates():
+            try:
+                finished.append(datetime.fromisoformat(text).astimezone().date())
+            except ValueError:
+                finished.append(None)  # still finished, just not known when
+        return reading_stats(self._repository.pages_by_day(), finished, self._today())
 
     def set_completed(self, comic_id: int, completed: bool) -> None:
         old = self._repository.progress(comic_id)

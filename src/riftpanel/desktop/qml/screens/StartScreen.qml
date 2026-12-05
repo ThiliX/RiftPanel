@@ -318,6 +318,77 @@ FocusScope {
                 onClicked: screen.seriesRequested(screen.book.id)
             }
         }
+        // -- reading stats: kept on this computer, from the pages turned in the reader ----------
+        Row {
+            objectName: "startStats"
+            readonly property var s: library.stats
+            visible: s.anything === true
+            spacing: screen.small ? 16 : 26
+            topPadding: screen.small ? 2 : 8
+            Row {   // the last seven days, today brightest
+                id: week
+                spacing: 4
+                anchors.bottom: parent.bottom
+                readonly property int most: parent.s.week.reduce((a, b) => Math.max(a, b), 1)
+                Repeater {
+                    model: 7
+                    Column {
+                        spacing: 4
+                        Item {
+                            width: 8; height: screen.small ? 26 : 34
+                            Rectangle {
+                                readonly property int pages: week.parent.s.week[index]
+                                anchors.bottom: parent.bottom
+                                width: parent.width; radius: 2
+                                height: pages > 0 ? Math.max(4, parent.height * pages / week.most) : 2
+                                color: index === 6 ? C.Theme.spark : C.Theme.accent
+                                opacity: pages > 0 ? (index === 6 ? 1 : 0.75) : 0.25
+                                Behavior on height { NumberAnimation { duration: C.Theme.gentle; easing.type: Easing.OutCubic } }
+                            }
+                        }
+                        C.Label {
+                            width: 8; horizontalAlignment: Text.AlignHCenter
+                            text: week.parent.s.days[index]
+                            color: C.Theme.textSoft; font.pixelSize: 10
+                        }
+                    }
+                }
+            }
+            Stat {
+                objectName: "statStreak"
+                value: parent.s.streak > 0 ? parent.s.streak : parent.s.bestStreak
+                label: parent.s.streak > 0 ? (parent.s.streak === 1 ? "day of reading" : "days in a row") : "best streak"
+                tint: C.Theme.spark
+            }
+            Stat {
+                objectName: "statPages"
+                value: parent.s.pagesWeek
+                label: parent.s.pagesWeek === 1 ? "page this week" : "pages this week"
+                tint: C.Theme.accent
+            }
+            Stat {
+                objectName: "statFinished"
+                value: parent.s.finished
+                label: parent.s.finishedThisYear > 0 && parent.s.finishedThisYear < parent.s.finished
+                       ? "finished, " + parent.s.finishedThisYear + " this year"
+                       : parent.s.finished === 1 ? "comic finished" : "comics finished"
+                tint: C.Theme.accent2
+            }
+        }
+    }
+    component Stat: Column {
+        property int value: 0
+        property string label: ""
+        property color tint: C.Theme.accent
+        spacing: 0
+        anchors.bottom: parent ? parent.bottom : undefined
+        C.Label {
+            text: parent.value
+            color: parent.tint
+            font.family: C.Theme.display
+            font.pixelSize: screen.small ? 20 : 26
+        }
+        C.Label { text: parent.label; color: C.Theme.textSoft; font.pixelSize: screen.small ? 11 : 12 }
     }
 
     // -- one labelled tile for each part of RiftPanel ------------------------------------

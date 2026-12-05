@@ -17,6 +17,7 @@ The comics shown are demo art made for these pictures.
 - Opens image folders and CBZ, ZIP, CBR and RAR files
 - Pages that bend and turn like paper, with sounds, in one-page or two-page view, left to right or right to left
 - A library with series, collections, favorites, bookmarks and your reading place, and watch folders that add new comics on their own
+- Reading stats on Home: your streak, pages this week and comics finished
 - Discover free comics you may legally download, and find others to borrow from your library or buy
 - Connects to your own Komga, Kavita or Calibre server
 - Internet features stay off until you turn them on. See [privacy](PRIVACY.md)
