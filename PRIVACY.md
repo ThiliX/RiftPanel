@@ -30,6 +30,7 @@ Everything below is kept in `%LOCALAPPDATA%\RiftPanel`, unless noted. Nothing in
 | What | Notes |
 |---|---|
 | Your library, reading progress, bookmarks and settings | `library.db` and a few small files |
+| Watch folders | `watch.json`: the folders you chose, and which comics in them RiftPanel has already dealt with. Those folders are only ever read |
 | Your Metron token and server passwords | `keys.json`, locked with Windows data protection: only your Windows account on this PC can open them |
 | Covers and previews | Made from your own comics, to show them faster |
 | Discover lists, Metron answers and downloads in progress | Saved for a while so pages open faster and downloads can continue |

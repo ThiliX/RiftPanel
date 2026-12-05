@@ -297,6 +297,42 @@ FocusScope {
                 value: appSettings.coverSize
                 onPicked: v => appSettings.coverSize = v
             }
+            Rectangle { width: parent.width; height: 1; color: C.Theme.border }
+            Pair {
+                objectName: "watchFolders"
+                C.Label { text: "Watch folders" }
+                Help { text: "New comics you put in these folders, or in folders inside them, join your library on their own. RiftPanel only reads them. A comic you remove from your library isn't added again." }
+                Repeater {
+                    model: watch.folders
+                    Rectangle {
+                        id: watched
+                        required property string modelData
+                        width: parent.width; height: 48
+                        radius: 8
+                        color: "#CC171D44"
+                        border { width: 1; color: C.Theme.border }
+                        Image { x: 12; anchors.verticalCenter: parent.verticalCenter; source: iconPath + "folder.svg"; sourceSize: Qt.size(18, 18); opacity: 0.8 }
+                        C.Label {
+                            anchors { left: parent.left; leftMargin: 40; right: stop.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            text: watched.modelData; elide: Text.ElideMiddle; font.pixelSize: 14
+                        }
+                        C.IconButton {
+                            id: stop
+                            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                            iconName: "close"; hint: "Stop watching this folder"
+                            onClicked: watch.removeFolder(watched.modelData)
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    FolderDialog { id: watchFolder; title: "Choose a folder to watch for new comics"; onAccepted: watch.addFolder(selectedFolder) }
+                    C.AppButton { objectName: "addWatchFolder"; implicitHeight: 38; iconName: "plus"; text: "Add folder"; onClicked: watchFolder.open() }
+                    C.AppButton { visible: watch.folders.length > 0; enabled: !watch.checking; implicitHeight: 38; text: watch.checking ? "Checking…" : "Check now"; onClicked: watch.checkNow() }
+                }
+                Help { visible: watch.note !== ""; text: watch.note }
+            }
         }
     }
     Component {

@@ -23,7 +23,7 @@
 ## 2.1
 
 - [x] **16. Tests on GitHub**: every pull request runs the full test suite on Windows, plus dependency, code and secret scans
-- [ ] **17. Watch folders**: new comics in a chosen folder join the library on their own
+- [x] **17. Watch folders**: new comics in a chosen folder join the library on their own
 - [ ] **18. Reading stats**: pages read, streaks and finished books, on the home screen
 - [ ] **19. Webtoon mode**: one long vertical scroll for webtoons and phone-style comics
 - [ ] **20. Progress sync**: reading progress shared with Komga and Kavita

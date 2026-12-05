@@ -144,10 +144,18 @@ def test_direction_and_mode_keep_the_page(ui, comic_folder):
     assert ui.label == "3 / 5"
 
 
+def _delete(path):
+    try:
+        path.unlink()
+        return True
+    except PermissionError:
+        return False
+
+
 def test_missing_page_does_not_crash(ui, comic_folder):
     ui.read(comic_folder)
     for name in ("page10.png", "page11.png"):
-        (comic_folder / name).unlink()
+        wait_until(lambda: _delete(comic_folder / name))  # the reader may still be preloading it
     ui.turn(1)
     ui.turn(1)
     assert ui.label == "4–5 / 5"
@@ -958,6 +966,39 @@ def test_a_password_over_http_is_warned_about(ui):
     dialog.setProperty("address", "https://comics.example.com/opds")
     wait(50)
     assert not warning.property("visible")
+
+
+def test_watch_folders_add_new_comics_once(ui, make_zip, tmp_path):
+    import os
+    import time
+
+    watched = tmp_path / "Watched"
+    (watched / "Series").mkdir(parents=True)
+    comic = make_zip([(f"p{n}.png", image_bytes(color=(n * 40, 30, 90))) for n in range(3)], "Saga 1.cbz")
+    target = watched / "Series" / "Saga 1.cbz"
+    comic.replace(target)
+    past = time.time() - 120
+    os.utime(target, (past, past))  # copied a while ago, so it has settled
+    lib, watch = ui.app.library, ui.app.watch
+    before = lib.property("total")
+    watch.addFolder(QUrl.fromLocalFile(str(watched)))
+    wait_until(lambda: lib.property("total") == before + 1, 10000)
+    wait_until(lambda: not watch.property("checking"))
+    assert "Added 1 new comic" in watch.property("note")
+    assert watch.property("folders") == [str(watched.resolve())]
+
+    watch.checkNow()  # nothing new
+    wait_until(lambda: not watch.property("checking"))
+    assert lib.property("total") == before + 1 and watch.property("note") == "Up to date."
+
+    lib.select(lib.property("home")[0]["id"])
+    wait(200)
+    QMetaObject.invokeMethod(lib, "removeSelected")  # the user removes it from the library
+    wait(300)
+    assert lib.property("total") == before
+    watch.checkNow()
+    wait_until(lambda: not watch.property("checking"))
+    assert lib.property("total") == before  # removed comics stay removed
 
 
 def test_settings_studio(ui, comic_folder):
