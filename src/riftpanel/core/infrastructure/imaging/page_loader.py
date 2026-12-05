@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from ...application.ports.page_source import PageSource
 from ...domain.exceptions import RiftPanelError, SourceUnavailableError
 from ...domain.models import Comic, Page
+from ...domain.webtoon import SLICE
 from ..cache.lru_cache import LruCache
 from ..cache.thumbnail_cache import ThumbnailDiskCache
 from ..sources.factory import open_source
@@ -105,6 +106,16 @@ class PageLoader:
         image = self._processor.decode(data, width, height, turn)
         self._cache.put(key, image)
         return image
+
+    def strip(self, session: int, index: int, width: int, part: int) -> DecodedImage:
+        """One slice of a page decoded to ``width``, for webtoons: rows from ``part * SLICE``."""
+        image = self.page(session, index, width, 0)
+        top = part * SLICE
+        bottom = min(image.height, top + SLICE)
+        if top >= bottom:
+            raise RiftPanelError("That part of the page doesn't exist.")
+        row = image.width * 4
+        return DecodedImage(image.width, bottom - top, image.rgba[top * row:bottom * row])
 
     def thumbnail(self, session: int, index: int, rotation: int | None = None) -> DecodedImage:
         entry = self._entry(session, index)

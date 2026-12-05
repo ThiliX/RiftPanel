@@ -309,6 +309,15 @@ FocusScope {
                     value: screen.text("direction")
                     onPicked: v => library.setDirection(library.selectedId, v)
                 }
+                C.Choice {
+                    objectName: "readAs"
+                    width: Math.min(parent.width, 420)
+                    label: "Read as"
+                    options: [{ text: screen.comic.looksLikeWebtoon ? "Automatic (webtoon)" : "Automatic (book)", value: "" },
+                              { text: "Book", value: "book" }, { text: "Webtoon", value: "webtoon" }]
+                    value: screen.text("layout")
+                    onPicked: v => library.setLayout(library.selectedId, v)
+                }
                 C.Label { text: "Collections"; color: C.Theme.textSoft; font.pixelSize: 13 }
                 Flow {
                     width: parent.width

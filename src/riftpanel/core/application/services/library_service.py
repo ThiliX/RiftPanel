@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import date, datetime, timezone
 
 from ...domain.books import find_books, join_location, separate, split_location
-from ...domain.enums import ReadingDirection
+from ...domain.enums import PageLayout, ReadingDirection
 from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
 from ...domain.library import Bookmark, Collection, ComicSummary
 from ...domain.models import Comic
@@ -142,6 +142,10 @@ class LibraryService:
         self._repository.save_progress(
             comic_id, replace(self._repository.progress(comic_id), current_page=0)
         )
+
+    def set_layout(self, comic_id: int, layout: PageLayout | None) -> None:
+        """``None`` decides from the shape of the pages."""
+        self._repository.set_layout(comic_id, layout)
 
     def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
         """``None`` follows the app's default."""

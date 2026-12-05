@@ -45,6 +45,13 @@ Basic.Drawer {
             }
             Choice {
                 width: parent.width
+                label: "Read this comic as"
+                options: [{ text: "Automatic", value: "" }, { text: "Book", value: "book" }, { text: "Webtoon", value: "webtoon" }]
+                value: reader.ownLayout
+                onPicked: v => library.setLayout(reader.comicId, v)
+            }
+            Choice {
+                width: parent.width
                 label: "Page turn"
                 options: [{ text: "Paper curl", value: "curl" }, { text: "Fold", value: "fold" }, { text: "None", value: "none" }]
                 value: appSettings.pageEffect

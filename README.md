@@ -16,6 +16,7 @@ The comics shown are demo art made for these pictures.
 
 - Opens image folders and CBZ, ZIP, CBR and RAR files
 - Pages that bend and turn like paper, with sounds, in one-page or two-page view, left to right or right to left
+- Webtoon mode: tall-strip comics scroll as one long page
 - A library with series, collections, favorites, bookmarks and your reading place, and watch folders that add new comics on their own
 - Reading stats on Home: your streak, pages this week and comics finished
 - Discover free comics you may legally download, and find others to borrow from your library or buy
@@ -41,7 +42,8 @@ python -m venv .venv
 | Action | How |
 |---|---|
 | Turn the page | Arrow keys, click a side, or drag a corner |
-| Zoom | Mouse wheel, or + and - |
+| Zoom | Mouse wheel, or + and - (in a webtoon, Ctrl and the wheel) |
+| Scroll a webtoon | Mouse wheel, Space, Page Up and Page Down |
 | Bookmark | B |
 | Full screen | F |
 | Go back | Esc, or the mouse's back button |

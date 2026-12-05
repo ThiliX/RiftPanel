@@ -304,3 +304,29 @@ def test_version_2_library_upgrades_to_reading_stats(path):
     LibraryService(SqliteComicRepository(db)).record_pages(2)
     assert db.version == len(MIGRATIONS) and path.with_suffix(".v2.bak").exists()
     db.close()
+
+
+def test_read_as_is_kept_and_follows_split_books(library, path):
+    from riftpanel.core.domain.enums import PageLayout
+
+    id_ = library.add(make())
+    assert library.get(id_).layout is None
+    library.set_layout(id_, PageLayout.WEBTOON)
+    assert reopen(path).get(id_).layout is PageLayout.WEBTOON
+    library.set_layout(id_, None)
+    assert library.get(id_).layout is None
+
+
+def test_version_3_library_upgrades_to_read_as(path):
+    from riftpanel.core.domain.enums import PageLayout
+
+    old = Database(path, MIGRATIONS[:3])
+    LibraryService(SqliteComicRepository(old)).add(make())
+    old.close()
+    db = Database(path)
+    library = LibraryService(SqliteComicRepository(db))
+    id_ = library.summaries()[0].id
+    assert library.get(id_).layout is None
+    library.set_layout(id_, PageLayout.BOOK)
+    assert library.get(id_).layout is PageLayout.BOOK and path.with_suffix(".v3.bak").exists()
+    db.close()

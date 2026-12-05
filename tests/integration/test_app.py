@@ -1137,3 +1137,34 @@ def test_pages_read_show_on_home(ui, comic_folder):
     assert ui.screen == "start"
     strip = ui.window.findChild(QObject, "startStats")
     assert strip is not None and strip.property("visible")
+
+
+def test_webtoon_scrolls_and_can_be_read_as_a_book(ui, tmp_path):
+    folder = tmp_path / "Tall Tale"
+    folder.mkdir()
+    for n in range(4):
+        (folder / f"{n:02d}.png").write_bytes(image_bytes(size=(80, 300), color=(n * 50, 40, 120)))
+    ui.read(folder)
+    reader = ui.app.reader
+    strip = ui.window.findChild(QObject, "webtoonView")
+    assert reader.property("webtoon") and strip.property("visible")
+    assert not ui.book.property("visible") and reader.property("pageLabel") == "1 / 4"
+    for _ in range(30):  # scrolling down moves the reading place
+        if reader.property("pageLabel") != "1 / 4":
+            break
+        ui.key(Qt.Key.Key_Space)
+    assert reader.property("pageLabel") == "2 / 4"
+    ui.key(Qt.Key.Key_End)
+    wait_until(lambda: reader.property("pageLabel") == "4 / 4")
+    ui.key(Qt.Key.Key_Home)
+    wait_until(lambda: reader.property("pageLabel") == "1 / 4")
+    ui.key(Qt.Key.Key_Right)
+    wait_until(lambda: reader.property("pageLabel") == "2 / 4")
+
+    ui.app.library.setLayout(reader.property("comicId"), "book")  # the reader's own choice
+    wait(300)
+    assert not reader.property("webtoon") and ui.book.property("visible")
+    assert reader.property("pageLabel").startswith("2")  # still on the same page
+    ui.app.library.setLayout(reader.property("comicId"), "")
+    wait(300)
+    assert reader.property("webtoon") and reader.property("ownLayout") == ""

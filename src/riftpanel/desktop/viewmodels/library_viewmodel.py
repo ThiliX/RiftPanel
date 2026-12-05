@@ -23,11 +23,12 @@ from PySide6.QtCore import (
 
 from ...core.application.ports.page_source import PageSource
 from ...core.application.services.library_service import LibraryService
-from ...core.domain.enums import ReadingDirection
+from ...core.domain.enums import PageLayout, ReadingDirection
 from ...core.domain.exceptions import LibraryError, RiftPanelError
 from ...core.domain.books import find_books, split_location
 from ...core.domain.elsewhere import GROUPS, places, search_words
 from ...core.domain.stats import ReadingStats, pages_turned
+from ...core.domain.webtoon import looks_like_webtoon
 from ...core.domain.library import (
     Category,
     ComicSummary,
@@ -267,6 +268,8 @@ class LibraryViewModel(QObject):
             "location": split_location(summary.source_location)[0],
             "books": len(find_books(comic.all_pages)) if not split_location(summary.source_location)[1] else 0,
             "direction": comic.reading_direction.value if comic.reading_direction else "",
+            "layout": comic.layout.value if comic.layout else "",
+            "looksLikeWebtoon": looks_like_webtoon(comic.pages),
             "elsewhere": elsewhere(d.title, d.series, d.issue_number),
             "lookFor": search_words(d.title, d.series, d.issue_number)[0],
         }
@@ -383,6 +386,15 @@ class LibraryViewModel(QObject):
         if self._try(lambda: self._service.set_reading_direction(comic_id, chosen)):
             if comic_id == self._reader.property("comicId"):
                 self._reader.set_direction(chosen)
+        self.refresh()
+
+    @Slot(int, str)
+    def setLayout(self, comic_id: int, layout: str) -> None:  # noqa: N802
+        """"book", "webtoon", or "" to decide from the shape of the pages."""
+        chosen = PageLayout(layout) if layout else None
+        if self._try(lambda: self._service.set_layout(comic_id, chosen)):
+            if comic_id == self._reader.property("comicId"):
+                self._reader.set_layout(chosen)
         self.refresh()
 
     @Slot()
