@@ -18,6 +18,8 @@ MAX_PAGES = 2000
 MAX_MEMBER = 96 * 1024 * 1024
 MAX_TOTAL = 3 * 1024 * 1024 * 1024
 MAX_PIXELS = 120_000_000
+# Only the formats scans and episodes come in: rarely used decoders are never reached.
+FORMATS = ("JPEG", "JPEG2000", "PNG")
 
 
 def comic_info(title: str, writer: str, year: int, notes: str, web: str, **more: str) -> bytes:
@@ -32,7 +34,7 @@ def comic_info(title: str, writer: str, year: int, notes: str, web: str, **more:
 def _jpeg(data: bytes) -> bytes:
     """A checked page as JPEG. Anything that isn't a sane picture is refused."""
     try:
-        with Image.open(io.BytesIO(data)) as image:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as image:
             if image.width * image.height > MAX_PIXELS:
                 raise DamagedDownloadError("A page in this download is far too large.")
             if image.format == "JPEG" and image.mode in ("RGB", "L"):

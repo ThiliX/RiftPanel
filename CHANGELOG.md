@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Every pull request now runs the full test suite on Windows, and GitHub checks for known vulnerabilities in the locked libraries (pip-audit), risky code (CodeQL) and committed secrets (gitleaks) on every change and weekly; Dependabot proposes updates
+- Security: a Kavita server's address (which carries its key) is no longer saved in plain text with a download; older downloads are locked when RiftPanel starts
+- Security: a warning when a server password would travel unencrypted over http://
+- Security: downloads only decode the picture formats scans use, and file names never take a Windows device name such as CON
+- Release builds use exact, checked library versions (packaging/constraints.txt); SECURITY.md says how to report a problem
+
 ## 2.0.0
 
 - The bookmark sound is now a real page flick, from the same recording as the opening sound

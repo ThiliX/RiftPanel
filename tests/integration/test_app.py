@@ -944,6 +944,22 @@ def test_find_it_elsewhere(ui, comic_folder):
     assert ui.window.findChild(QObject, "discoverSearch").property("text") == "My Comic"
 
 
+def test_a_password_over_http_is_warned_about(ui):
+    dialog = ui.window.findChild(QObject, "addServerDialog")
+    QMetaObject.invokeMethod(dialog, "start")
+    wait(200)
+    warning = ui.window.findChild(QObject, "plainHttpWarning")
+    dialog.setProperty("address", "http://192.168.1.20:5000/api/opds/abc")
+    wait(50)
+    assert not warning.property("visible")  # no password yet
+    dialog.setProperty("password", "s3cret")
+    wait(50)
+    assert warning.property("visible")
+    dialog.setProperty("address", "https://comics.example.com/opds")
+    wait(50)
+    assert not warning.property("visible")
+
+
 def test_settings_studio(ui, comic_folder):
     add(ui, comic_folder)
     ui.app.library.select(0)

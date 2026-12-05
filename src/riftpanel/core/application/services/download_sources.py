@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from pathlib import Path
 
 from ...domain.exceptions import RiftPanelError
+from ...infrastructure.secrets.secret_store import protect, unprotect
 from .discover_service import DiscoverService
 from .server_service import ServerService
 
@@ -13,8 +15,14 @@ PREFIX = "srv|"
 
 
 def server_key(server_id: str, url: str, size: int = 0) -> str:
-    """A download from a server, written so it can be read back after a restart."""
-    return f"{PREFIX}{server_id}|{size}|{url}"
+    """Names a download from a server. Kavita puts its key in every address, so the
+    address itself is never part of this name: only a fingerprint of it."""
+    return f"{PREFIX}{server_id}|{size}|{hashlib.sha256(url.encode()).hexdigest()[:24]}"
+
+
+def locked_address(url: str) -> str:
+    """The address, locked to this Windows account, to keep with the download."""
+    return protect(url)
 
 
 class DownloadSources:
@@ -28,8 +36,26 @@ class DownloadSources:
             listing = self._discover.listing(job.key, cancelled)
             return self._discover.fetch(listing, job.language, cancelled, progress, staging, folder)
         try:
-            server_id, size, url = job.key[len(PREFIX):].split("|", 2)
+            server_id, size, rest = job.key[len(PREFIX):].split("|", 2)
             size_value = int(size)
-        except ValueError as error:
-            raise RiftPanelError("This download can't be continued.") from error
+            url = rest if rest.startswith(("http://", "https://")) else unprotect(job.secret)
+        except (ValueError, RiftPanelError) as error:
+            raise RiftPanelError("This download can't be continued. Please start it again from your server.") from error
         return self._servers.fetch(server_id, url, job.title, size_value, cancelled, progress, staging, folder)
+
+    def upgrade(self, job):
+        """A download saved by an older version, with its address in plain text: lock it."""
+        if not job.key.startswith(PREFIX):
+            return job
+        try:
+            server_id, size, rest = job.key[len(PREFIX):].split("|", 2)
+        except ValueError:
+            return job
+        if not rest.startswith(("http://", "https://")):
+            return job
+        try:
+            job.secret = locked_address(rest)
+        except RiftPanelError:
+            return job  # can't lock it here; it still works as it is
+        job.key = f"{PREFIX}{server_id}|{size}|{hashlib.sha256(rest.encode()).hexdigest()[:24]}"
+        return job

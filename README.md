@@ -49,7 +49,7 @@ python -m venv .venv
 
 [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Privacy](PRIVACY.md)
 
-Run the tests with `.venv\Scripts\python -m pytest`. Build the Windows app with `.venv\Scripts\python packaging\build.py`.
+Run the tests with `.venv\Scripts\python -m pytest`. Release builds use the exact library versions in [packaging/constraints.txt](packaging/constraints.txt): install with `-c packaging\constraints.txt`, then run `.venv\Scripts\python packaging\build.py`.
 
 ## Credits and license
 
