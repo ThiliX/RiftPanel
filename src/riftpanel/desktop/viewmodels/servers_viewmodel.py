@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from ...core.application.services.download_sources import server_key
+from ...core.application.services.download_sources import locked_address, server_key
 from ...core.application.services.library_service import LibraryService
 from ...core.application.services.send_service import SendCancelledError, can_write, send_comic
 from ...core.application.services.server_service import ServerService
@@ -180,7 +180,8 @@ class ServersViewModel(QObject):
         entry = self._entry()
         if entry is None or entry.download is None or not entry.download.readable:
             return
-        self._downloads.add(server_key(self._current, entry.download.url, entry.download.size), entry.title, "")
+        url = entry.download.url
+        self._downloads.add(server_key(self._current, url, entry.download.size), entry.title, "", locked_address(url))
 
     def _entry(self) -> Entry | None:
         return self._entries[self._chosen] if 0 <= self._chosen < len(self._entries) else None

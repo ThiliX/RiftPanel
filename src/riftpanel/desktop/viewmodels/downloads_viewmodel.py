@@ -99,8 +99,8 @@ class DownloadsViewModel(QObject):
 
     # -- what QML calls -----------------------------------------------------------------
     @Slot(str, str, str)
-    def add(self, key: str, title: str, language: str) -> None:
-        self._queue.add(key, title, language)
+    def add(self, key: str, title: str, language: str, secret: str = "") -> None:
+        self._queue.add(key, title, language, secret)
 
     @Slot(str)
     def pause(self, job_id: str) -> None:

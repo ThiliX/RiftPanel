@@ -86,9 +86,17 @@ def search(listings: list[Listing], query: str, source: str = "") -> list[Listin
     ]
 
 
+# Names Windows keeps for devices, with or without an extension ("CON", "nul.cbz").
+_RESERVED = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(10)), *(f"LPT{n}" for n in range(10)),
+                       "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"})
+
+
 def safe_file_name(title: str) -> str:
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", title).strip(" .")
-    return (name or "Comic")[:120]
+    name = (name or "Comic")[:120].rstrip(" .")
+    if name.split(".")[0].strip().upper() in _RESERVED:
+        name = f"{name}_"
+    return name
 
 
 # -- the wider Internet Archive search ------------------------------------------------

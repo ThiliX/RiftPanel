@@ -66,4 +66,15 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX bookmarks_comic ON bookmarks(comic_id);
     """,
+    # 3: pages read each day (the user's own local date), for the reading stats on Home
+    """
+    CREATE TABLE reading_days (
+        day TEXT PRIMARY KEY,  -- YYYY-MM-DD
+        pages INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+    """,
+    # 4: read as a book or as a webtoon (one long scroll)
+    """
+    ALTER TABLE comics ADD COLUMN layout TEXT;  -- NULL: decided from the shape of the pages
+    """,
 )

@@ -45,6 +45,9 @@ class PageImageProvider(QQuickImageProvider):
             if image_id.startswith(("cover/", "back/", "wide/")):
                 side, comic_id, *_ = image_id.split("/")
                 return to_qimage(self._loader.cover(int(comic_id), back=side == "back", wide=side == "wide"))
+            if image_id.startswith("strip/"):  # strip/session/page/part/width
+                _, session, index, part, width = image_id.split("/")[:5]
+                return to_qimage(self._loader.strip(int(session), int(index), int(width), int(part)))
             kind, session, index, *extra = image_id.split("/")
             rotation = int(extra[0]) if extra else None
             if kind == "thumb":

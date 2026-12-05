@@ -144,10 +144,18 @@ def test_direction_and_mode_keep_the_page(ui, comic_folder):
     assert ui.label == "3 / 5"
 
 
+def _delete(path):
+    try:
+        path.unlink()
+        return True
+    except PermissionError:
+        return False
+
+
 def test_missing_page_does_not_crash(ui, comic_folder):
     ui.read(comic_folder)
     for name in ("page10.png", "page11.png"):
-        (comic_folder / name).unlink()
+        wait_until(lambda: _delete(comic_folder / name))  # the reader may still be preloading it
     ui.turn(1)
     ui.turn(1)
     assert ui.label == "4–5 / 5"
@@ -944,6 +952,55 @@ def test_find_it_elsewhere(ui, comic_folder):
     assert ui.window.findChild(QObject, "discoverSearch").property("text") == "My Comic"
 
 
+def test_a_password_over_http_is_warned_about(ui):
+    dialog = ui.window.findChild(QObject, "addServerDialog")
+    QMetaObject.invokeMethod(dialog, "start")
+    wait(200)
+    warning = ui.window.findChild(QObject, "plainHttpWarning")
+    dialog.setProperty("address", "http://192.168.1.20:5000/api/opds/abc")
+    wait(50)
+    assert not warning.property("visible")  # no password yet
+    dialog.setProperty("password", "s3cret")
+    wait(50)
+    assert warning.property("visible")
+    dialog.setProperty("address", "https://comics.example.com/opds")
+    wait(50)
+    assert not warning.property("visible")
+
+
+def test_watch_folders_add_new_comics_once(ui, make_zip, tmp_path):
+    import os
+    import time
+
+    watched = tmp_path / "Watched"
+    (watched / "Series").mkdir(parents=True)
+    comic = make_zip([(f"p{n}.png", image_bytes(color=(n * 40, 30, 90))) for n in range(3)], "Saga 1.cbz")
+    target = watched / "Series" / "Saga 1.cbz"
+    comic.replace(target)
+    past = time.time() - 120
+    os.utime(target, (past, past))  # copied a while ago, so it has settled
+    lib, watch = ui.app.library, ui.app.watch
+    before = lib.property("total")
+    watch.addFolder(QUrl.fromLocalFile(str(watched)))
+    wait_until(lambda: lib.property("total") == before + 1, 10000)
+    wait_until(lambda: not watch.property("checking"))
+    assert "Added 1 new comic" in watch.property("note")
+    assert watch.property("folders") == [str(watched.resolve())]
+
+    watch.checkNow()  # nothing new
+    wait_until(lambda: not watch.property("checking"))
+    assert lib.property("total") == before + 1 and watch.property("note") == "Up to date."
+
+    lib.select(lib.property("home")[0]["id"])
+    wait(200)
+    QMetaObject.invokeMethod(lib, "removeSelected")  # the user removes it from the library
+    wait(300)
+    assert lib.property("total") == before
+    watch.checkNow()
+    wait_until(lambda: not watch.property("checking"))
+    assert lib.property("total") == before  # removed comics stay removed
+
+
 def test_settings_studio(ui, comic_folder):
     add(ui, comic_folder)
     ui.app.library.select(0)
@@ -1061,3 +1118,53 @@ def test_metron_suggestions_need_approval(ui, comic_folder):
     assert [c["names"] for c in ui.app.credits.property("items")] == ["Ann Writer"]
     metron.removeToken()
     assert not metron.property("hasToken")
+
+
+def test_pages_read_show_on_home(ui, comic_folder):
+    lib = ui.app.library
+    assert lib.property("stats")["anything"] is False
+    ui.read(comic_folder)
+    ui.turn(1)   # the cover: 1 page
+    ui.turn(1)   # a spread: 2 pages
+    ui.turn(-1)  # going back reads nothing new
+    ui.app.reader.close()
+    wait_until(lambda: lib.property("stats")["pagesToday"] == 3)
+    stats = lib.property("stats")
+    assert stats["streak"] == 1 and stats["week"][-1] == 3 and len(stats["days"]) == 7
+    for _ in range(3):
+        if ui.screen != "start":
+            ui.key(Qt.Key.Key_Escape)
+    assert ui.screen == "start"
+    strip = ui.window.findChild(QObject, "startStats")
+    assert strip is not None and strip.property("visible")
+
+
+def test_webtoon_scrolls_and_can_be_read_as_a_book(ui, tmp_path):
+    folder = tmp_path / "Tall Tale"
+    folder.mkdir()
+    for n in range(4):
+        (folder / f"{n:02d}.png").write_bytes(image_bytes(size=(80, 300), color=(n * 50, 40, 120)))
+    ui.read(folder)
+    reader = ui.app.reader
+    strip = ui.window.findChild(QObject, "webtoonView")
+    assert reader.property("webtoon") and strip.property("visible")
+    assert not ui.book.property("visible") and reader.property("pageLabel") == "1 / 4"
+    for _ in range(30):  # scrolling down moves the reading place
+        if reader.property("pageLabel") != "1 / 4":
+            break
+        ui.key(Qt.Key.Key_Space)
+    assert reader.property("pageLabel") == "2 / 4"
+    ui.key(Qt.Key.Key_End)
+    wait_until(lambda: reader.property("pageLabel") == "4 / 4")
+    ui.key(Qt.Key.Key_Home)
+    wait_until(lambda: reader.property("pageLabel") == "1 / 4")
+    ui.key(Qt.Key.Key_Right)
+    wait_until(lambda: reader.property("pageLabel") == "2 / 4")
+
+    ui.app.library.setLayout(reader.property("comicId"), "book")  # the reader's own choice
+    wait(300)
+    assert not reader.property("webtoon") and ui.book.property("visible")
+    assert reader.property("pageLabel").startswith("2")  # still on the same page
+    ui.app.library.setLayout(reader.property("comicId"), "")
+    wait(300)
+    assert reader.property("webtoon") and reader.property("ownLayout") == ""

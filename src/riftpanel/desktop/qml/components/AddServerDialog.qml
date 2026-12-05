@@ -63,6 +63,13 @@ Basic.Popup {
             width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 13; color: Theme.textSoft
             text: "Your password is locked to your Windows account and only ever sent to this server. Addresses starting with http:// are only allowed on your home network."
         }
+        // http:// sends the password unencrypted: anyone on the same Wi-Fi could read it.
+        Label {
+            objectName: "plainHttpWarning"
+            visible: dialog.address.trim().toLowerCase().startsWith("http://") && (dialog.password !== "" || dialog.user.trim() !== "")
+            width: parent.width; wrapMode: Text.Wrap; color: Theme.warning; font.pixelSize: 13
+            text: "This address starts with http://, so your user name and password travel unencrypted. Only use it on a network you trust, like your own home Wi-Fi, not a café or hotel. If your server offers https://, use that instead."
+        }
         Label { visible: servers.addError !== ""; width: parent.width; wrapMode: Text.Wrap; color: Theme.warning; text: servers.addError }
         Label { visible: !appSettings.internetEnabled; width: parent.width; wrapMode: Text.Wrap; color: Theme.warning; text: "Internet use is switched off in Settings, so the server can't be reached." }
         Row {

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict
 
-from ...domain.enums import ReadingDirection, SourceType
+from ...domain.enums import PageLayout, ReadingDirection, SourceType
 from ...domain.exceptions import LibraryError
 from ...domain.library import Bookmark, Collection, ComicSummary, Progress
 from ...domain.models import Comic, ComicDetails, Page
@@ -31,6 +31,13 @@ def _progress(row: sqlite3.Row) -> Progress:
         completed=bool(row["completed"]),
         completion_date=row["completion_date"],
     )
+
+
+def _layout(value: str | None) -> PageLayout | None:
+    try:
+        return PageLayout(value) if value else None
+    except ValueError:  # written by a newer RiftPanel
+        return None
 
 
 class SqliteComicRepository:
@@ -88,6 +95,7 @@ class SqliteComicRepository:
             cover_index=cover,
             order_confirmed=bool(row["order_confirmed"]),
             reading_direction=ReadingDirection(row["reading_direction"]) if row["reading_direction"] else None,
+            layout=_layout(row["layout"]),
         )
 
     def find_by_source(self, location: str) -> int | None:
@@ -131,9 +139,9 @@ class SqliteComicRepository:
                 d = book.details
                 new_id = tx.execute(
                     "INSERT INTO comics (title, series, issue_number, volume, description, source_type,"
-                    " source_location, favorite, order_confirmed, created_at, updated_at, reading_direction)"
+                    " source_location, favorite, order_confirmed, created_at, updated_at, reading_direction, layout)"
                     " SELECT ?, ?, ?, ?, ?, source_type, ?, favorite, order_confirmed, created_at, ?,"
-                    " reading_direction FROM comics WHERE id = ?",
+                    " reading_direction, layout FROM comics WHERE id = ?",
                     (d.title, d.series, d.issue_number, d.volume, d.description,
                      book.source_location, now, comic_id),
                 ).lastrowid
@@ -225,6 +233,28 @@ class SqliteComicRepository:
                 (progress.current_page, progress.last_opened_at, progress.completed,
                  progress.completion_date, comic_id),
             )
+
+    # -- reading stats ---------------------------------------------------------------
+    def add_pages_read(self, day: str, pages: int) -> None:
+        with self._db.transaction() as tx:
+            tx.execute(
+                "INSERT INTO reading_days (day, pages) VALUES (?, ?)"
+                " ON CONFLICT (day) DO UPDATE SET pages = pages + excluded.pages",
+                (day, pages),
+            )
+
+    def pages_by_day(self) -> dict[str, int]:
+        return {row["day"]: row["pages"] for row in self._db.query("SELECT day, pages FROM reading_days")}
+
+    def finish_dates(self) -> list[str]:
+        rows = self._db.query(
+            "SELECT completion_date FROM reading_progress WHERE completed AND completion_date IS NOT NULL"
+        )
+        return [row["completion_date"] for row in rows]
+
+    def set_layout(self, comic_id: int, layout: PageLayout | None) -> None:
+        with self._db.transaction() as tx:
+            tx.execute("UPDATE comics SET layout = ? WHERE id = ?", (layout.value if layout else None, comic_id))
 
     def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
         with self._db.transaction() as tx:

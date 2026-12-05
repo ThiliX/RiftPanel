@@ -38,6 +38,7 @@ class Job:
     path: str = ""  # the finished file
     comic_id: int = 0  # once it is in the library
     added: float = 0.0
+    secret: str = ""  # an address that holds a key, locked to this Windows account
 
 
 class DownloadQueue:
@@ -81,6 +82,14 @@ class DownloadQueue:
             elif job.state == ADDING:
                 job.state = QUEUED if not job.path else ADDING
             jobs.append(job)
+        # Older versions saved some addresses in plain text; lock them now.
+        upgrade = getattr(self._discover, "upgrade", None)
+        if upgrade is not None:
+            before = [asdict(j) for j in jobs]
+            jobs = [upgrade(j) for j in jobs]
+            if [asdict(j) for j in jobs] != before:
+                self._jobs = jobs
+                self._save()
         return jobs
 
     def _save(self) -> None:
@@ -104,7 +113,7 @@ class DownloadQueue:
         with self._lock:
             return [Job(**asdict(j)) for j in self._jobs]
 
-    def add(self, key: str, title: str, language: str = "") -> Job:
+    def add(self, key: str, title: str, language: str = "", secret: str = "") -> Job:
         with self._lock:
             same = next((j for j in self._jobs if j.key == key and j.language == language and j.state != FAILED), None)
             if same is not None:
@@ -113,7 +122,7 @@ class DownloadQueue:
                     self._save()
                     self._lock.notify_all()
                 return same
-            job = Job(uuid.uuid4().hex[:12], key, title, language, added=time.time())
+            job = Job(uuid.uuid4().hex[:12], key, title, language, added=time.time(), secret=secret)
             self._jobs.append(job)
             self._save()
             self._lock.notify_all()

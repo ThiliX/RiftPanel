@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .enums import ReadingDirection, SourceType
+from .enums import PageLayout, ReadingDirection, SourceType
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +64,7 @@ class Comic:
     cover_index: int = 0
     order_confirmed: bool = False  # a manual order must never be re-sorted
     reading_direction: ReadingDirection | None = None  # None: use the app's default
+    layout: PageLayout | None = None  # None: decided from the shape of the pages
 
     @property
     def title(self) -> str:

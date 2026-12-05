@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Webtoon mode: comics drawn as tall strips open as one long vertical scroll. The wheel, Space, Page Up and Page Down scroll; the arrow keys jump a page; Ctrl and the wheel, or + and -, widen the column. Very tall strips are shown in slices, so nothing is cut off. "Read as" on a comic's page (or in the reader's quick settings) chooses Book or Webtoon for any comic
+- Reading stats on Home: your reading streak, pages read this week with a bar for each day, and how many comics you have finished. Counted from the pages you turn (skipping ahead doesn't count), and kept only on your computer
+- Watch folders: choose folders in Settings, Library, and new comics you put in them (or in folders inside them) join your library on their own. Files still being copied are waited for, and a comic you remove isn't added again
+- Every pull request now runs the full test suite on Windows, and GitHub checks for known vulnerabilities in the locked libraries (pip-audit), risky code (CodeQL) and committed secrets (gitleaks) on every change and weekly; Dependabot proposes updates
+- Security: a Kavita server's address (which carries its key) is no longer saved in plain text with a download; older downloads are locked when RiftPanel starts
+- Security: a warning when a server password would travel unencrypted over http://
+- Security: downloads only decode the picture formats scans use, and file names never take a Windows device name such as CON
+- Release builds use exact, checked library versions (packaging/constraints.txt); SECURITY.md says how to report a problem
+
 ## 2.0.0
 
 - The bookmark sound is now a real page flick, from the same recording as the opening sound

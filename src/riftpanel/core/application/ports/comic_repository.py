@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ...domain.enums import ReadingDirection
+from ...domain.enums import PageLayout, ReadingDirection
 from ...domain.library import Bookmark, Collection, ComicSummary, Progress
 from ...domain.models import Comic
 
@@ -27,7 +27,13 @@ class ComicRepository(Protocol):
     def progress(self, comic_id: int) -> Progress: ...
     def save_progress(self, comic_id: int, progress: Progress) -> None: ...
 
+    def add_pages_read(self, day: str, pages: int) -> None: ...
+    def pages_by_day(self) -> dict[str, int]: ...
+    def finish_dates(self) -> list[str]:
+        """When each finished comic was finished (ISO 8601, UTC)."""
+
     def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None: ...
+    def set_layout(self, comic_id: int, layout: PageLayout | None) -> None: ...
 
     def bookmarks(self, comic_id: int) -> list[Bookmark]:
         """In page order. Bookmarks on pages the user left out are kept but not listed."""

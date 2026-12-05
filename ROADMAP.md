@@ -19,3 +19,11 @@
 - [x] **13. Comic information**: Metron, with the user's own token
 - [x] **14. Find it elsewhere**: links to shops, libraries and free sites
 - [x] **15. Test and release**: full testing, privacy notes, version 2.0.0
+
+## 2.1
+
+- [x] **16. Tests on GitHub**: every pull request runs the full test suite on Windows, plus dependency, code and secret scans
+- [x] **17. Watch folders**: new comics in a chosen folder join the library on their own
+- [x] **18. Reading stats**: pages read, streaks and finished books, on the home screen
+- [x] **19. Webtoon mode**: one long vertical scroll for webtoons and phone-style comics
+- [ ] **20. Progress sync**: reading progress shared with Komga and Kavita

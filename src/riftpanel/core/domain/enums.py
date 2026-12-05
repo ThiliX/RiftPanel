@@ -13,6 +13,11 @@ class PageMode(str, Enum):
     DOUBLE = "double"
 
 
+class PageLayout(str, Enum):
+    BOOK = "book"  # pages turned like a book
+    WEBTOON = "webtoon"  # one long vertical scroll
+
+
 class SourceType(str, Enum):
     FOLDER = "folder"
     ARCHIVE = "archive"
