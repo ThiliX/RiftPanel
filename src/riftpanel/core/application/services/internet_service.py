@@ -92,6 +92,25 @@ class InternetService:
         except (ValueError, RecursionError) as error:
             raise ServiceUnavailableError(f"{service.name} sent an answer RiftPanel can't read.", 500) from error
 
+    def send(self, service: Service, url: str, method: str, body: Any,
+             cancelled: Callable[[], bool] = lambda: False, headers: Mapping[str, str] | None = None) -> Any:
+        """Send JSON (POST or PATCH) and return the JSON answer, or None when there is none."""
+        payload = json.dumps(body).encode()
+        attempt = 0
+        while True:
+            try:
+                answer = self._once(service, url, service.max_answer, cancelled, headers, method=method, payload=payload)
+                break
+            except ServiceUnavailableError as error:
+                self._wait_to_retry(service, error, attempt, cancelled)
+                attempt += 1
+        if not answer.body.strip():
+            return None
+        try:
+            return json.loads(answer.body.decode("utf-8", "replace"))
+        except (ValueError, RecursionError):
+            return None
+
     def hold(self, service: Service, seconds: float) -> None:
         """The service asked for a break: no requests to it until then."""
         self._pace(service).hold(min(seconds, 24 * 3600))
@@ -206,6 +225,8 @@ class InternetService:
         headers: Mapping[str, str] | None,
         write: Callable[[bytes], None] | None = None,
         progress: Progress = lambda done, total: None,
+        method: str = "GET",
+        payload: bytes = b"",
     ) -> Answer:
         pace = self._pace(service)
         self._check(cancelled)
@@ -213,11 +234,12 @@ class InternetService:
             if wait > 90:
                 raise ServiceUnavailableError(f"{service.name} is busy. Please try again later.", 429, wait)
             self._pause(wait, cancelled)
+        stopped = lambda: cancelled() or self._closing.is_set() or not self._allowed()  # noqa: E731
         try:
-            answer = self._transport.get(
-                service, url, headers or {}, limit,
-                lambda: cancelled() or self._closing.is_set() or not self._allowed(), write, progress,
-            )
+            if method == "GET":
+                answer = self._transport.get(service, url, headers or {}, limit, stopped, write, progress)
+            else:
+                answer = self._transport.send(service, url, method, payload, headers or {}, limit, stopped)
         except RequestCancelledError:
             self._check(cancelled)  # says why
             raise

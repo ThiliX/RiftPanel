@@ -16,8 +16,9 @@ RiftPanel can only reach the places below. Every address is checked against this
 | Pepper&Carrot (`peppercarrot.com`) | Discover lists or downloads Pepper&Carrot | Which episode and language you download |
 | Metron (`metron.cloud`, `static.metron.cloud`) | Only when you have added your own Metron token: Look up on Metron, and New from Marvel and DC | Your token (Metron uses it to know the request is yours), the titles and issues you look up, and which covers are shown |
 | Your own comic servers | Only servers you add | Your server address, user name and password go only to that server |
+| Progress sync (Komga, Kavita) | Only the server a comic came from, when sharing progress is on | Which of its books you are reading and the page you are on |
 
-All of them see your internet address, as any website does, and that RiftPanel made the request (it says `RiftPanel/2.0.0`, with nothing about you). Connections use Windows' own secure connection, and a bad certificate always stops one. RiftPanel keeps no cookies and no web cache.
+All of them see your internet address, as any website does, and that RiftPanel made the request (it says `RiftPanel/2.1.0`, with nothing about you). Connections use Windows' own secure connection, and a bad certificate always stops one. RiftPanel keeps no cookies and no web cache.
 
 ## Find it elsewhere
 
@@ -30,6 +31,9 @@ Everything below is kept in `%LOCALAPPDATA%\RiftPanel`, unless noted. Nothing in
 | What | Notes |
 |---|---|
 | Your library, reading progress, bookmarks and settings | `library.db` and a few small files |
+| Server links | `library.db`: for comics downloaded from your own Komga or Kavita server, which book they are there (never the key or password) |
+| Reading stats | `library.db`: how many pages you read on each day, for the streak and stats on Home. Never sent anywhere |
+| Watch folders | `watch.json`: the folders you chose, and which comics in them RiftPanel has already dealt with. Those folders are only ever read |
 | Your Metron token and server passwords | `keys.json`, locked with Windows data protection: only your Windows account on this PC can open them |
 | Covers and previews | Made from your own comics, to show them faster |
 | Discover lists, Metron answers and downloads in progress | Saved for a while so pages open faster and downloads can continue |

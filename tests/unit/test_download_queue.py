@@ -157,3 +157,45 @@ def test_downloads_carry_on_after_a_restart(tmp_path):
     again.queue.shutdown()
     (tmp_path / "downloads.json").write_text("not json")
     assert Harness(tmp_path).queue.jobs() == []
+
+
+# -- server addresses hold keys (Kavita puts its API key in every address) ---------------
+KEY_URL = "http://nas:5000/api/opds/1f2e3d4c-5b6a-key-in-the-address/series/9/download"
+
+
+def test_a_server_address_is_never_saved_in_plain_text(tmp_path):
+    import json
+
+    from riftpanel.core.application.services.download_sources import locked_address, server_key
+    from riftpanel.core.infrastructure.secrets.secret_store import unprotect
+
+    store = tmp_path / "downloads.json"
+    queue = DownloadQueue(object(), store, tmp_path / "work", lambda: tmp_path, lambda: False,
+                          lambda job: None, lambda: None)
+    try:
+        job = queue.add(server_key("srv1", KEY_URL, 10), "Book", "", locked_address(KEY_URL))
+    finally:
+        queue.shutdown()
+    saved = store.read_text("utf-8")
+    assert "key-in-the-address" not in saved and "nas:5000" not in saved
+    assert unprotect(json.loads(saved)[0]["secret"]) == KEY_URL
+    assert job.key == server_key("srv1", KEY_URL, 10)  # the same book is still recognised
+
+
+def test_an_old_plain_text_address_is_locked_at_start(tmp_path):
+    import json
+
+    from riftpanel.core.application.services.download_sources import DownloadSources, server_key
+    from riftpanel.core.infrastructure.secrets.secret_store import unprotect
+
+    store = tmp_path / "downloads.json"
+    store.write_text(json.dumps([{"id": "a1", "key": f"srv|srv1|10|{KEY_URL}", "title": "Book", "state": "paused"}]),
+                     "utf-8")
+    queue = DownloadQueue(DownloadSources(None, None), store, tmp_path / "work", lambda: tmp_path, lambda: False,
+                          lambda job: None, lambda: None)
+    try:
+        job = queue.jobs()[0]
+    finally:
+        queue.shutdown()
+    assert "key-in-the-address" not in store.read_text("utf-8")
+    assert job.key == server_key("srv1", KEY_URL, 10) and unprotect(job.secret) == KEY_URL

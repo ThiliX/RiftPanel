@@ -32,6 +32,7 @@ class DownloadsViewModel(QObject):
                  shelf: LibraryViewModel, settings: SettingsViewModel, default_folder: Path,
                  parent: QObject | None = None) -> None:
         super().__init__(parent)
+        self.on_added: Callable[[Job, int], None] = lambda job, comic_id: None  # a finished download joined the library
         self._importer, self._library, self._shelf, self._settings = importer, library, shelf, settings
         self._default = default_folder
         self._jobs: list[Job] = []
@@ -95,12 +96,16 @@ class DownloadsViewModel(QObject):
                 error = str(problem)
         self._queue.added(job_id, comic_id, error if not comic_id else "")
         if comic_id:
+            job = next((j for j in self._queue.jobs() if j.id == job_id), None)
+            if job is not None:
+                self.on_added(job, comic_id)
+        if comic_id:
             self._shelf.refresh()
 
     # -- what QML calls -----------------------------------------------------------------
     @Slot(str, str, str)
-    def add(self, key: str, title: str, language: str) -> None:
-        self._queue.add(key, title, language)
+    def add(self, key: str, title: str, language: str, secret: str = "") -> None:
+        self._queue.add(key, title, language, secret)
 
     @Slot(str)
     def pause(self, job_id: str) -> None:
@@ -170,6 +175,9 @@ class DownloadsViewModel(QObject):
     @Slot(str)
     def _show_folder(self, folder: str) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+
+    def jobs(self) -> list[Job]:
+        return self._queue.jobs()
 
     def shutdown(self) -> None:
         self._queue.shutdown()

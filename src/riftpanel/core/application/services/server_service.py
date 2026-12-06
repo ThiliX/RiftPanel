@@ -81,6 +81,11 @@ class ServerService:
             headers["Authorization"] = "Basic " + base64.b64encode(pair).decode("ascii")
         return service, secret, headers
 
+    def access(self, server_id: str) -> tuple[Service, str, dict[str, str]]:
+        """What talking to a server takes: who it is, its catalog address and the sign-in headers."""
+        service, secret, headers = self._service(server_id)
+        return service, secret["url"], headers
+
     def add(self, name: str, url: str, user: str, password: str, cancelled: Cancelled = lambda: False) -> Server:
         """Check the server answers like a catalog, then remember it."""
         url, user = url.strip(), user.strip()

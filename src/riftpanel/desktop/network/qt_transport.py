@@ -59,6 +59,8 @@ class _Job:
     stopped: Callable[[], bool]
     write: Callable[[bytes], None] | None
     progress: Progress
+    method: str = "GET"  # or POST and PATCH, with a small JSON body
+    payload: bytes = b""
     redirects: int = 0
     done: threading.Event = field(default_factory=threading.Event)
     answer: Answer | None = None
@@ -135,7 +137,11 @@ class _Worker(QObject):
         request.setSslConfiguration(tls)
         job.body, job.received = bytearray(), 0
         assert self._manager is not None
-        reply = self._manager.get(request)
+        if job.method == "GET":
+            reply = self._manager.get(request)
+        else:
+            request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
+            reply = self._manager.sendCustomRequest(request, job.method.encode("ascii"), job.payload)
         reply.setReadBufferSize(4 * 1024 * 1024)
         job.reply = reply
         self._jobs.add(job)
@@ -192,6 +198,9 @@ class _Worker(QObject):
                 f"{job.service.name} could not be reached. Check your internet connection."))
             return
         if code in (301, 302, 303, 307, 308):
+            if job.method != "GET":  # never sent on somewhere else
+                self._finish(job, error=ServiceUnavailableError(f"{job.service.name} moved this. Check the address.", 400))
+                return
             if job.redirects >= _REDIRECTS:
                 self._finish(job, error=ServiceUnavailableError(f"{job.service.name} sent RiftPanel in circles.", 500))
                 return
@@ -199,7 +208,7 @@ class _Worker(QObject):
             if QUrl(target).host() != QUrl(job.url).host():
                 # A key must never travel to another host. Harmless details, like which
                 # part of a file is wanted, go along.
-                job.headers = {k: v for k, v in job.headers.items() if k.lower() not in ("authorization", "cookie")}
+                job.headers = {k: v for k, v in job.headers.items() if k.lower() not in ("authorization", "cookie", "x-api-key")}
             job.url, job.redirects = target, job.redirects + 1
             self._begin(job)
             return
@@ -267,6 +276,31 @@ class QtTransport:
         if self._closed:
             raise RequestCancelledError("Cancelled.")
         job = _Job(service, url, dict(headers), limit, stopped, write, progress)
+        self._worker.submit.emit(job)
+        while not job.done.wait(0.5):
+            if self._closed or not self._thread.isRunning():
+                raise RequestCancelledError("Cancelled.")
+        if job.error is not None:
+            raise job.error
+        assert job.answer is not None
+        return job.answer
+
+    def send(
+        self,
+        service: Service,
+        url: str,
+        method: str,
+        payload: bytes,
+        headers: Mapping[str, str],
+        limit: int,
+        stopped: Callable[[], bool],
+    ) -> Answer:
+        """A POST or PATCH with a JSON body. Redirects are refused, so it is never sent anywhere else."""
+        if method not in ("POST", "PATCH", "PUT"):
+            raise ValueError(method)
+        if self._closed:
+            raise RequestCancelledError("Cancelled.")
+        job = _Job(service, url, dict(headers), limit, stopped, None, lambda done, total: None, method, payload)
         self._worker.submit.emit(job)
         while not job.done.wait(0.5):
             if self._closed or not self._thread.isRunning():

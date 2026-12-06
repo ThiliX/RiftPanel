@@ -142,3 +142,20 @@ def test_core_does_not_depend_on_qt():
 
     root = pathlib.Path(riftpanel.core.__file__).parent
     assert not [f for f in root.rglob("*.py") if "PySide6" in f.read_text("utf-8")]
+
+
+def test_loader_cuts_tall_pages_into_slices(make_zip, tmp_path):
+    from riftpanel.core.domain.webtoon import SLICE
+
+    tall = image_bytes("PNG", size=(100, SLICE * 2 + 50), color=(200, 40, 40))
+    loader = PageLoader(PillowImageProcessor(), ThumbnailDiskCache(tmp_path / "t"), 50_000_000)
+    source = open_source(make_zip([("1.png", tall)]))
+    comic = ImportService(PillowImageProcessor()).scan(source).comic
+    session = loader.open(comic, source)
+    parts = [loader.strip(session, 0, 100, part) for part in range(3)]
+    assert [p.height for p in parts] == [SLICE, SLICE, 50] and all(p.width == 100 for p in parts)
+    assert parts[2].rgba[:4] == bytes((200, 40, 40, 255))
+    with pytest.raises(ex.RiftPanelError):
+        loader.strip(session, 0, 100, 3)
+    loader.close(session)
+    loader.shutdown()

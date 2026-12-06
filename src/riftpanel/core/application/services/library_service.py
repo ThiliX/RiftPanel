@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from ...domain.books import find_books, join_location, separate, split_location
-from ...domain.enums import ReadingDirection
+from ...domain.enums import PageLayout, ReadingDirection
 from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavailableError
 from ...domain.library import Bookmark, Collection, ComicSummary
 from ...domain.models import Comic
+from ...domain.stats import ReadingStats, reading_stats
+from ...domain.sync import Place, ServerBook
 from ..ports.comic_repository import ComicRepository
 from ..ports.page_source import PageSource
 
@@ -20,9 +22,11 @@ def utc_now() -> str:
 
 
 class LibraryService:
-    def __init__(self, repository: ComicRepository, clock: Callable[[], str] = utc_now) -> None:
+    def __init__(self, repository: ComicRepository, clock: Callable[[], str] = utc_now,
+                 today: Callable[[], date] = date.today) -> None:
         self._repository = repository
         self._clock = clock
+        self._today = today  # the user's own date, so a streak follows their days, not UTC's
 
     def summaries(self) -> list[ComicSummary]:
         return self._repository.summaries()
@@ -111,6 +115,48 @@ class LibraryService:
         if new != old:
             self._repository.save_progress(comic_id, new)
 
+    # -- books on the user's servers --------------------------------------------
+    def link_server_book(self, comic_id: int, book: ServerBook) -> None:
+        self._repository.link_server_book(comic_id, book)
+
+    def server_book(self, comic_id: int) -> ServerBook | None:
+        return self._repository.server_book(comic_id)
+
+    def forget_server(self, server_id: str) -> None:
+        self._repository.forget_server(server_id)
+
+    def place(self, comic_id: int) -> tuple[Place, int]:
+        """Where the reader is in a comic, and how many pages it has."""
+        progress = self._repository.progress(comic_id)
+        comic = self.get(comic_id)
+        return Place(progress.current_page, progress.completed), len(comic.pages)
+
+    def move_to(self, comic_id: int, place: Place) -> None:
+        """Take a place read elsewhere (on the user's server)."""
+        old = self._repository.progress(comic_id)
+        new = replace(old, current_page=place.page, last_opened_at=old.last_opened_at or self._clock())
+        if place.done and not old.completed:
+            new = replace(new, completed=True, completion_date=self._clock())
+        if new != old:
+            self._repository.save_progress(comic_id, new)
+
+    # -- reading stats --------------------------------------------------------
+    def today(self) -> date:
+        return self._today()
+
+    def record_pages(self, pages: int) -> None:
+        if pages > 0:
+            self._repository.add_pages_read(self._today().isoformat(), pages)
+
+    def stats(self) -> ReadingStats:
+        finished: list[date | None] = []
+        for text in self._repository.finish_dates():
+            try:
+                finished.append(datetime.fromisoformat(text).astimezone().date())
+            except ValueError:
+                finished.append(None)  # still finished, just not known when
+        return reading_stats(self._repository.pages_by_day(), finished, self._today())
+
     def set_completed(self, comic_id: int, completed: bool) -> None:
         old = self._repository.progress(comic_id)
         self._repository.save_progress(
@@ -122,6 +168,10 @@ class LibraryService:
         self._repository.save_progress(
             comic_id, replace(self._repository.progress(comic_id), current_page=0)
         )
+
+    def set_layout(self, comic_id: int, layout: PageLayout | None) -> None:
+        """``None`` decides from the shape of the pages."""
+        self._repository.set_layout(comic_id, layout)
 
     def set_reading_direction(self, comic_id: int, direction: ReadingDirection | None) -> None:
         """``None`` follows the app's default."""

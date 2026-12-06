@@ -2,7 +2,9 @@
 
     .venv\Scripts\python packaging\build.py
 
-Needs the "package" extra. The MSI step uses msilib, so run it with Python 3.11 or 3.12.
+Needs the "package" extra, installed with the exact versions in packaging/constraints.txt:
+    python -m pip install -e ".[dev,package]" -c packaging/constraints.txt
+The MSI step uses msilib, so run it with Python 3.11 or 3.12.
 """
 
 from __future__ import annotations

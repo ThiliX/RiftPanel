@@ -297,6 +297,42 @@ FocusScope {
                 value: appSettings.coverSize
                 onPicked: v => appSettings.coverSize = v
             }
+            Rectangle { width: parent.width; height: 1; color: C.Theme.border }
+            Pair {
+                objectName: "watchFolders"
+                C.Label { text: "Watch folders" }
+                Help { text: "New comics you put in these folders, or in folders inside them, join your library on their own. RiftPanel only reads them. A comic you remove from your library isn't added again." }
+                Repeater {
+                    model: watch.folders
+                    Rectangle {
+                        id: watched
+                        required property string modelData
+                        width: parent.width; height: 48
+                        radius: 8
+                        color: "#CC171D44"
+                        border { width: 1; color: C.Theme.border }
+                        Image { x: 12; anchors.verticalCenter: parent.verticalCenter; source: iconPath + "folder.svg"; sourceSize: Qt.size(18, 18); opacity: 0.8 }
+                        C.Label {
+                            anchors { left: parent.left; leftMargin: 40; right: stop.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            text: watched.modelData; elide: Text.ElideMiddle; font.pixelSize: 14
+                        }
+                        C.IconButton {
+                            id: stop
+                            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                            iconName: "close"; hint: "Stop watching this folder"
+                            onClicked: watch.removeFolder(watched.modelData)
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    FolderDialog { id: watchFolder; title: "Choose a folder to watch for new comics"; onAccepted: watch.addFolder(selectedFolder) }
+                    C.AppButton { objectName: "addWatchFolder"; implicitHeight: 38; iconName: "plus"; text: "Add folder"; onClicked: watchFolder.open() }
+                    C.AppButton { visible: watch.folders.length > 0; enabled: !watch.checking; implicitHeight: 38; text: watch.checking ? "Checking…" : "Check now"; onClicked: watch.checkNow() }
+                }
+                Help { visible: watch.note !== ""; text: watch.note }
+            }
         }
     }
     Component {
@@ -311,6 +347,19 @@ FocusScope {
                     onToggled: appSettings.internetEnabled = checked
                 }
                 Help { text: "For finding and downloading free comics in Discover. Turning it off stops everything at once." }
+            }
+            Pair {
+                C.Toggle {
+                    objectName: "syncSwitch"
+                    width: Math.min(parent.width, 460)
+                    text: "Share reading progress with your Komga and Kavita servers"
+                    enabled: appSettings.internetEnabled
+                    opacity: enabled ? 1 : 0.5
+                    checked: appSettings.syncProgress
+                    onToggled: appSettings.syncProgress = checked
+                }
+                Help { text: "For comics you downloaded from your own server: the page you're on goes back to that server, and when you've read further there (in its own reader or another app), RiftPanel carries on from that page." }
+                Help { visible: sync.note !== ""; text: sync.note }
             }
             Rectangle { width: parent.width; height: 1; color: C.Theme.border }
             Column {
@@ -412,7 +461,7 @@ FocusScope {
             Rectangle { width: parent.width; height: 1; color: C.Theme.border }
             Pair {
                 C.Label { text: "Your privacy" }
-                Help { text: "RiftPanel never sends your library, what you read, or your name. When you look a comic up on Metron, it sends only what you search for, with your token. As with any website, a service sees your internet address and what you search for. RiftPanel keeps no cookies." }
+                Help { text: "RiftPanel never sends your library, what you read, or your name to anyone else. Only your own Komga or Kavita server hears which of its books you're reading and the page you're on, when sharing progress is on. When you look a comic up on Metron, it sends only what you search for, with your token. As with any website, a service sees your internet address and what you search for. RiftPanel keeps no cookies." }
             }
         }
     }
@@ -484,7 +533,10 @@ FocusScope {
                     { keys: ["+", "−"], text: "Zoom in or out (or the mouse wheel; Shift and the wheel moves around)" }, { keys: ["0"], text: "Reset zoom" },
                     { keys: ["↑", "↓"], text: "Move up or down when zoomed" }, { keys: ["B"], text: "Add or remove a bookmark" },
                     { keys: ["F"], text: "Full screen" }, { keys: ["H"], text: "Hide or show the controls" },
-                    { keys: ["Esc"], text: "Leave full screen, or close the comic" }
+                    { keys: ["Esc"], text: "Leave full screen, or close the comic (the mouse's back button does too)" },
+                    { keys: ["Space"], text: "In a webtoon: scroll down a screen (Shift and Space goes back up)" },
+                    { keys: ["PgUp", "PgDn"], text: "In a webtoon: scroll up or down a screen" },
+                    { keys: ["Ctrl"], text: "In a webtoon: hold it and turn the mouse wheel to zoom" }
                 ]
                 Row {
                     id: line
@@ -543,7 +595,7 @@ FocusScope {
                 }
             }
             Pair {
-                C.Label { text: "Sounds" }
+                C.Label { text: "Comics and comic details" }
                 Help { text: "Pepper&Carrot comics in Discover are by David Revoy, licensed under Creative Commons Attribution 4.0. Comic details looked up on Metron come from Metron, licensed under CC BY-SA 4.0." }
             }
             Pair {

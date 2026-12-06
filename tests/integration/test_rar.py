@@ -12,7 +12,22 @@ from riftpanel.core.infrastructure.sources.factory import open_source
 from riftpanel.core.infrastructure.sources.limits import SourceLimits
 from riftpanel.core.infrastructure.sources.rar_source import RarPageSource, cache_root, parse_listing, tar_program
 
-pytestmark = pytest.mark.skipif(tar_program() is None, reason="Windows' tar.exe is needed for RAR")
+def _reads_rar() -> bool:
+    """Windows' tar.exe, new enough to read RAR5 (older Windows builds come with an older one)."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    tar = tar_program()
+    if tar is None:
+        return False
+    with tempfile.TemporaryDirectory() as folder:
+        probe = make_rar5(Path(folder) / "probe.rar", [("p.png", b"x")])
+        result = subprocess.run([str(tar), "-tf", str(probe)], capture_output=True, check=False)
+    return result.returncode == 0 and b"p.png" in result.stdout
+
+
+pytestmark = pytest.mark.skipif(not _reads_rar(), reason="Needs a tar.exe that reads RAR5, as on Windows 11")
 
 PAGES = [(f"Hero 1/{n:02}.png", image_bytes(color=(n * 40, 20, 90))) for n in (2, 1, 3)]
 

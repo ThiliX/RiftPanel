@@ -34,6 +34,7 @@ DEFAULTS: dict[str, Any] = {
     "energy_speed": 1.0,
     "start_screen": "home",
     "internet_enabled": False,  # nothing goes online until the user says so
+    "sync_progress": True,  # reading places shared with the user's own Komga and Kavita servers
     "download_folder": "",  # empty: Documents\\RiftPanel\\Comics
 }
 

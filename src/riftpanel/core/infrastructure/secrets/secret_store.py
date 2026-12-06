@@ -40,6 +40,19 @@ def _crypt(name: str, data: bytes) -> bytes:
         free(made.data)
 
 
+def protect(text: str) -> str:
+    """Lock ``text`` to this Windows account; the result is safe to save in any file."""
+    return base64.b64encode(_crypt("CryptProtectData", text.encode("utf-8"))).decode("ascii")
+
+
+def unprotect(locked: str) -> str:
+    """Undo ``protect``. Raises RiftPanelError if it can't be opened (another PC or account)."""
+    try:
+        return _crypt("CryptUnprotectData", base64.b64decode(locked, validate=True)).decode("utf-8")
+    except (ValueError, UnicodeDecodeError) as error:
+        raise RiftPanelError("This saved key could not be unlocked.") from error
+
+
 class SecretStore:
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -62,13 +75,13 @@ class SecretStore:
         if locked is None:
             return None
         try:
-            return _crypt("CryptUnprotectData", base64.b64decode(locked)).decode("utf-8")
-        except (RiftPanelError, ValueError):
+            return unprotect(locked)
+        except RiftPanelError:
             log.warning("A saved key could not be unlocked")  # e.g. copied from another PC
             return None
 
     def put(self, name: str, value: str) -> None:
-        locked = base64.b64encode(_crypt("CryptProtectData", value.encode("utf-8"))).decode("ascii")
+        locked = protect(value)
         self._change(lambda data: data.__setitem__(name, locked))
 
     def remove(self, name: str) -> None:

@@ -152,3 +152,22 @@ def test_cbz_needs_real_pages(tmp_path):
     write_cbz(target, [picture("PNG")], comic_info("A <b>", "B", 1900, "n", "https://x"))
     with zipfile.ZipFile(target) as archive:
         assert "A &lt;b&gt;" in archive.read("ComicInfo.xml").decode()
+
+
+def test_file_names_never_name_a_windows_device():
+    for title in ("CON", "nul", "Aux", "COM1", "lpt9", "  prn  "):
+        name = safe_file_name(title)
+        assert name.endswith("_") and name.rstrip("_").strip().upper() == title.strip().upper()
+    assert safe_file_name("Con.cbz") == "Con.cbz_"
+    assert safe_file_name("Console Wars") == "Console Wars"  # only the exact names
+    assert safe_file_name("a" * 119 + ". b") == "a" * 119  # never ends in a dot or space after shortening
+
+
+def test_the_packager_only_decodes_scan_formats():
+    from riftpanel.core.infrastructure.discover.packager import _jpeg
+
+    gif = io.BytesIO()
+    Image.new("RGB", (40, 60), "navy").save(gif, "GIF")
+    with pytest.raises(DamagedDownloadError):
+        _jpeg(gif.getvalue())
+    assert _jpeg(picture("PNG"))[:3] == b"\xff\xd8\xff"  # still converts what scans use

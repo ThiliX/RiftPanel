@@ -5,7 +5,8 @@ import "../effects"
 FocusScope {
     id: screen
     readonly property alias turning: bookView.turning
-    readonly property alias zoomed: bookView.zoomed
+    readonly property bool zoomed: view.zoomed
+    readonly property var view: reader.webtoon ? webtoon : bookView   // what zoom acts on
     readonly property bool opensToSpread: !reader.singlePage && reader.pageAt(reader.spreadIndex, "left") >= 0
                                           && reader.pageAt(reader.spreadIndex, "right") >= 0
     // Where the closed book sits: beside the spine, or in the middle for one page.
@@ -52,21 +53,29 @@ FocusScope {
         id: bookView
         objectName: "bookView"
         anchors.fill: parent
+        visible: !reader.webtoon
         edge: screen.isFullScreen ? 20 : 56
+    }
+    WebtoonView {
+        id: webtoon
+        objectName: "webtoonView"
+        anchors.fill: parent
+        visible: reader.webtoon
+        edge: screen.isFullScreen ? 0 : 56
     }
     HoverHandler { onPointChanged: screen.wake() }
 
     // Keeps controls readable when a zoomed page reaches under them.
     Rectangle {
         visible: opacity > 0
-        opacity: screen.controlsShown && bookView.zoomed ? 1 : 0
+        opacity: screen.controlsShown && (screen.zoomed || reader.webtoon) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
         width: parent.width; height: 56
         color: "#E6060716"
     }
     Rectangle {
         visible: opacity > 0
-        opacity: screen.controlsShown && bookView.zoomed ? 1 : 0
+        opacity: screen.controlsShown && (screen.zoomed || reader.webtoon) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
         anchors.bottom: parent.bottom
         width: parent.width; height: 60
@@ -114,15 +123,15 @@ FocusScope {
         opacity: screen.controlsShown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
-        IconButton { iconName: "minus"; hint: "Zoom out (-)"; enabled: bookView.zoomed; onClicked: bookView.zoomBy(1 / 1.25) }
+        IconButton { iconName: "minus"; hint: "Zoom out (-)"; enabled: reader.webtoon ? webtoon.zoom > webtoon.minZoom : bookView.zoomed; onClicked: screen.view.zoomBy(1 / 1.25) }
         AppButton {
-            visible: bookView.zoomed
+            visible: Math.abs(screen.view.zoom - 1) > 0.001
             implicitWidth: 64; implicitHeight: 40
-            text: Math.round(bookView.zoom * 100) + "%"
+            text: Math.round(screen.view.zoom * 100) + "%"
             Accessible.name: "Reset zoom"
-            onClicked: bookView.resetZoom()
+            onClicked: screen.view.resetZoom()
         }
-        IconButton { iconName: "plus"; hint: "Zoom in (+)"; enabled: bookView.zoom < bookView.maxZoom; onClicked: bookView.zoomBy(1.25) }
+        IconButton { iconName: "plus"; hint: "Zoom in (+)"; enabled: screen.view.zoom < screen.view.maxZoom - 0.001; onClicked: screen.view.zoomBy(1.25) }
     }
     BookmarksPanel {
         id: marks
@@ -131,7 +140,12 @@ FocusScope {
         onPagePicked: page => { screen.goToPage(page); close() }
     }
     function toggleBookmark() { sounds.play("bookmark"); bookmarks.toggle(); wake() }
-    function goToPage(page) { bookView.cancelTurn(); reader.goToPage(page) }
+    function goToPage(page) { if (!reader.webtoon) bookView.cancelTurn(); reader.goToPage(page) }
+    // The footer's arrows and the side keys: a page turn, or the next page of a webtoon.
+    function side(left) {
+        if (!reader.webtoon) bookView.turnSide(left)
+        else webtoon.step(left ? -1 : 1)
+    }
 
     Row {
         id: footer
@@ -147,7 +161,7 @@ FocusScope {
             iconName: "left"
             hint: reader.rightToLeft ? "Next page" : "Previous page"
             enabled: reader.rightToLeft ? !footer.atEnd : !footer.atStart
-            onClicked: bookView.turnSide(true)
+            onClicked: screen.side(true)
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
@@ -167,7 +181,7 @@ FocusScope {
             iconName: "right"
             hint: reader.rightToLeft ? "Previous page" : "Next page"
             enabled: reader.rightToLeft ? !footer.atStart : !footer.atEnd
-            onClicked: bookView.turnSide(false)
+            onClicked: screen.side(false)
         }
     }
 
@@ -176,17 +190,26 @@ FocusScope {
         const zoomKeys = [Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Minus, Qt.Key_0]
         if (event.modifiers & Qt.ControlModifier && !zoomKeys.includes(event.key)) return
         event.accepted = true
+        if (reader.webtoon) {   // a long page: the keys scroll it
+            switch (event.key) {
+            case Qt.Key_Down: webtoon.scrollBy(height * 0.2); return
+            case Qt.Key_Up: webtoon.scrollBy(-height * 0.2); return
+            case Qt.Key_Space: webtoon.scrollBy(event.modifiers & Qt.ShiftModifier ? -height * 0.85 : height * 0.85); return
+            case Qt.Key_PageDown: webtoon.scrollBy(height * 0.85); return
+            case Qt.Key_PageUp: webtoon.scrollBy(-height * 0.85); return
+            }
+        }
         switch (event.key) {
-        case Qt.Key_Right: bookView.turnSide(false); break
-        case Qt.Key_Left: bookView.turnSide(true); break
+        case Qt.Key_Right: screen.side(false); break
+        case Qt.Key_Left: screen.side(true); break
         case Qt.Key_Home: screen.goToPage(0); break
         case Qt.Key_End: screen.goToPage(reader.pageCount - 1); break
         case Qt.Key_Up: bookView.panTo(bookView.panX, bookView.panY + height * 0.2); break
         case Qt.Key_Down: bookView.panTo(bookView.panX, bookView.panY - height * 0.2); break
         case Qt.Key_Plus:
-        case Qt.Key_Equal: bookView.zoomBy(1.25); screen.wake(); break
-        case Qt.Key_Minus: bookView.zoomBy(1 / 1.25); screen.wake(); break
-        case Qt.Key_0: bookView.resetZoom(); screen.wake(); break
+        case Qt.Key_Equal: screen.view.zoomBy(1.25); screen.wake(); break
+        case Qt.Key_Minus: screen.view.zoomBy(1 / 1.25); screen.wake(); break
+        case Qt.Key_0: screen.view.resetZoom(); screen.wake(); break
         case Qt.Key_B: if (!event.isAutoRepeat) screen.toggleBookmark(); break
         case Qt.Key_F: if (!event.isAutoRepeat) screen.fullScreenRequested(); break
         case Qt.Key_H: screen.pinnedHidden = !screen.pinnedHidden; screen.wake(); break

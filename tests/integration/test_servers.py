@@ -11,7 +11,7 @@ from conftest import image_bytes
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtGui import QGuiApplication
 
-from riftpanel.core.application.services.download_sources import DownloadSources, server_key
+from riftpanel.core.application.services.download_sources import DownloadSources, locked_address, server_key
 from riftpanel.core.application.services.internet_service import InternetService
 from riftpanel.core.application.services.server_service import ServerService
 from riftpanel.core.domain.exceptions import RiftPanelError
@@ -183,7 +183,8 @@ def test_add_browse_search_and_download(service, komga, tmp_path):
     assert all(header for _, header in komga.seen[-4:])  # the password went with every request
 
     sources = DownloadSources(None, service)
-    job = type("Job", (), {"key": server_key(added.id, book.download.url, book.download.size), "title": "Copy", "language": ""})
+    job = type("Job", (), {"key": server_key(added.id, book.download.url, book.download.size), "title": "Copy", "language": "",
+                           "secret": locked_address(book.download.url)})
     again = sources.fetch_job(job, lambda: False, lambda share, what: None, tmp_path / "work2", tmp_path / "comics")
     assert again.read_bytes() == BOOK
 
