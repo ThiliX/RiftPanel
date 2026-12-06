@@ -348,6 +348,19 @@ FocusScope {
                 }
                 Help { text: "For finding and downloading free comics in Discover. Turning it off stops everything at once." }
             }
+            Pair {
+                C.Toggle {
+                    objectName: "syncSwitch"
+                    width: Math.min(parent.width, 460)
+                    text: "Share reading progress with your Komga and Kavita servers"
+                    enabled: appSettings.internetEnabled
+                    opacity: enabled ? 1 : 0.5
+                    checked: appSettings.syncProgress
+                    onToggled: appSettings.syncProgress = checked
+                }
+                Help { text: "For comics you downloaded from your own server: the page you're on goes back to that server, and when you've read further there (in its own reader or another app), RiftPanel carries on from that page." }
+                Help { visible: sync.note !== ""; text: sync.note }
+            }
             Rectangle { width: parent.width; height: 1; color: C.Theme.border }
             Column {
                 width: parent.width
@@ -448,7 +461,7 @@ FocusScope {
             Rectangle { width: parent.width; height: 1; color: C.Theme.border }
             Pair {
                 C.Label { text: "Your privacy" }
-                Help { text: "RiftPanel never sends your library, what you read, or your name. When you look a comic up on Metron, it sends only what you search for, with your token. As with any website, a service sees your internet address and what you search for. RiftPanel keeps no cookies." }
+                Help { text: "RiftPanel never sends your library, what you read, or your name to anyone else. Only your own Komga or Kavita server hears which of its books you're reading and the page you're on, when sharing progress is on. When you look a comic up on Metron, it sends only what you search for, with your token. As with any website, a service sees your internet address and what you search for. RiftPanel keeps no cookies." }
             }
         }
     }
@@ -520,7 +533,10 @@ FocusScope {
                     { keys: ["+", "−"], text: "Zoom in or out (or the mouse wheel; Shift and the wheel moves around)" }, { keys: ["0"], text: "Reset zoom" },
                     { keys: ["↑", "↓"], text: "Move up or down when zoomed" }, { keys: ["B"], text: "Add or remove a bookmark" },
                     { keys: ["F"], text: "Full screen" }, { keys: ["H"], text: "Hide or show the controls" },
-                    { keys: ["Esc"], text: "Leave full screen, or close the comic" }
+                    { keys: ["Esc"], text: "Leave full screen, or close the comic (the mouse's back button does too)" },
+                    { keys: ["Space"], text: "In a webtoon: scroll down a screen (Shift and Space goes back up)" },
+                    { keys: ["PgUp", "PgDn"], text: "In a webtoon: scroll up or down a screen" },
+                    { keys: ["Ctrl"], text: "In a webtoon: hold it and turn the mouse wheel to zoom" }
                 ]
                 Row {
                     id: line
@@ -579,7 +595,7 @@ FocusScope {
                 }
             }
             Pair {
-                C.Label { text: "Sounds" }
+                C.Label { text: "Comics and comic details" }
                 Help { text: "Pepper&Carrot comics in Discover are by David Revoy, licensed under Creative Commons Attribution 4.0. Comic details looked up on Metron come from Metron, licensed under CC BY-SA 4.0." }
             }
             Pair {

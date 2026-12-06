@@ -1168,3 +1168,47 @@ def test_webtoon_scrolls_and_can_be_read_as_a_book(ui, tmp_path):
     ui.app.library.setLayout(reader.property("comicId"), "")
     wait(300)
     assert reader.property("webtoon") and reader.property("ownLayout") == ""
+
+
+def test_progress_is_shared_with_the_server_the_comic_came_from(ui, comic_folder):
+    from riftpanel.core.application.services.download_queue import DONE, Job
+    from riftpanel.core.application.services.download_sources import locked_address, server_key
+    from riftpanel.core.domain.sync import Place
+
+    class FakeSync:
+        def __init__(self):
+            self.sent, self.there = [], None
+
+        def send(self, book, place, pages, cancelled):
+            self.sent.append((book.book, place, pages))
+
+        def fetch(self, book, pages, cancelled):
+            return self.there
+
+    app, lib = ui.app, ui.app.library
+    fake = FakeSync()
+    app.sync._service = fake
+    app.settings.set_value("internet_enabled", True)
+    ui.read(comic_folder)
+    comic_id = app.reader.property("comicId")
+    url = "https://nas/komga/opds/v1.2/books/0B1/file/My.cbz"
+    job = Job("j1", server_key("srv", url), "My Comic", state=DONE, comic_id=comic_id, secret=locked_address(url))
+    app.sync.link(job, comic_id)  # as when a server download joins the library
+
+    ui.turn(1)  # to page 2 of 5
+    app.reader.close()
+    wait_until(lambda: fake.sent)
+    assert fake.sent[-1][0] == "0B1" and fake.sent[-1][1].page >= 1 and fake.sent[-1][2] == 5
+
+    fake.there = Place(2, False)  # read further on the server
+    app.sync._asked.clear()  # it asks about one comic at most once a minute
+    lib.select(0)
+    lib.select(comic_id)
+    wait_until(lambda: lib.property("detail").get("page") == 3)  # page 3 of 5: where the server said
+    assert "got further" in lib.property("notice")
+
+    app.settings.set_value("sync_progress", False)  # switched off: nothing more is sent
+    before = len(fake.sent)
+    lib.setCompleted(True)
+    wait(3500)
+    assert len(fake.sent) == before

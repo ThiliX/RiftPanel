@@ -330,3 +330,37 @@ def test_version_3_library_upgrades_to_read_as(path):
     library.set_layout(id_, PageLayout.BOOK)
     assert library.get(id_).layout is PageLayout.BOOK and path.with_suffix(".v3.bak").exists()
     db.close()
+
+
+def test_server_links_are_kept_and_go_with_their_comic(library, path):
+    from riftpanel.core.domain.sync import Place, ServerBook
+
+    a, b = library.add(make("A", "C:/a")), library.add(make("B", "C:/b"))
+    book = ServerBook("srv1", "komga", "0B1", "https://nas/komga")
+    library.link_server_book(a, book)
+    library.link_server_book(b, ServerBook("srv2", "kavita", "1/2/3", "http://nas:5000"))
+    assert reopen(path).server_book(a) == book
+    library.remove(a)
+    assert library.server_book(a) is None
+    library.forget_server("srv2")  # the user removed that server: its comics stay
+    assert library.server_book(b) is None and library.get(b)
+
+    library.move_to(b, Place(3, False))
+    assert library.place(b) == (Place(3, False), 5)
+    library.move_to(b, Place(4, True))
+    place, _ = library.place(b)
+    assert place == Place(4, True)
+
+
+def test_version_4_library_upgrades_to_server_links(path):
+    from riftpanel.core.domain.sync import ServerBook
+
+    old = Database(path, MIGRATIONS[:4])
+    LibraryService(SqliteComicRepository(old)).add(make())
+    old.close()
+    db = Database(path)
+    library = LibraryService(SqliteComicRepository(db))
+    id_ = library.summaries()[0].id
+    library.link_server_book(id_, ServerBook("s", "komga", "X", "https://nas"))
+    assert library.server_book(id_).book == "X" and path.with_suffix(".v4.bak").exists()
+    db.close()

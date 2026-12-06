@@ -49,6 +49,7 @@ class SettingsViewModel(QObject):
     modified = Property("QStringList", _modified, notify=changed)
     downloadFolder = _setting("download_folder", str, changed)
     internetEnabled = _setting("internet_enabled", bool, changed)
+    syncProgress = _setting("sync_progress", bool, changed)
     startScreen = _setting("start_screen", str, changed)
 
     @Slot()

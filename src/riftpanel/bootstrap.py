@@ -21,6 +21,7 @@ from .core.application.services.import_service import ImportService
 from .core.application.services.internet_service import InternetService
 from .core.application.services.metron_service import MetronService
 from .core.application.services.library_service import LibraryService
+from .core.application.services.sync_service import SyncService
 from .core.application.services.watch_service import WatchService
 from .core.domain.exceptions import LibraryError
 from .core.infrastructure.cache.credits_store import CreditsStore
@@ -51,6 +52,7 @@ from .desktop.viewmodels.maintenance_viewmodel import MaintenanceViewModel
 from .desktop.viewmodels.preview_viewmodel import PreviewViewModel
 from .desktop.viewmodels.reader_viewmodel import ReaderViewModel
 from .desktop.viewmodels.settings_viewmodel import SettingsViewModel
+from .desktop.viewmodels.sync_viewmodel import SyncViewModel
 from .desktop.viewmodels.watch_viewmodel import WatchViewModel
 
 log = logging.getLogger(__name__)
@@ -154,6 +156,10 @@ class Application(QObject):
             ImportService(processor), library, self.library, self.settings, comics_folder(), self,
         )
         self.servers = ServersViewModel(server_service, self.downloads, processor, self.thumbnails, library, self)
+        self.sync = SyncViewModel(
+            SyncService(server_service, self.internet), server_service, library, self.library, self.downloads,
+            self.settings, self,
+        )
         self.watch = WatchViewModel(
             WatchService(data / "watch.json"),
             ImportService(processor), library, self.library, self,
@@ -179,6 +185,7 @@ class Application(QObject):
             "downloads": self.downloads,
             "servers": self.servers,
             "watch": self.watch,
+            "sync": self.sync,
             "metron": self.metron,
             "library": self.library,
             "extras": self.extras,
@@ -213,6 +220,8 @@ class Application(QObject):
         return bool(roots)
 
     def shutdown(self) -> None:
+        self.library.flush()
+        self.sync.shutdown()  # the last reading place goes to the user's server first
         self.internet.shutdown()
         self.discover.shutdown()
         self.downloads.shutdown()

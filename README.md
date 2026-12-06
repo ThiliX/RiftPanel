@@ -20,7 +20,7 @@ The comics shown are demo art made for these pictures.
 - A library with series, collections, favorites, bookmarks and your reading place, and watch folders that add new comics on their own
 - Reading stats on Home: your streak, pages this week and comics finished
 - Discover free comics you may legally download, and find others to borrow from your library or buy
-- Connects to your own Komga, Kavita or Calibre server
+- Connects to your own Komga, Kavita or Calibre server, and shares your reading place with Komga and Kavita
 - Internet features stay off until you turn them on. See [privacy](PRIVACY.md)
 
 ## Install
@@ -48,9 +48,11 @@ python -m venv .venv
 | Full screen | F |
 | Go back | Esc, or the mouse's back button |
 
+Everything else, with pictures, is in the [user guide](docs/user-guide.md).
+
 ## More
 
-[Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Privacy](PRIVACY.md)
+[User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Privacy](PRIVACY.md)
 
 Run the tests with `.venv\Scripts\python -m pytest`. Release builds use the exact library versions in [packaging/constraints.txt](packaging/constraints.txt): install with `-c packaging\constraints.txt`, then run `.venv\Scripts\python packaging\build.py`.
 

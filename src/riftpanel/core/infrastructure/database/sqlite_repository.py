@@ -9,6 +9,7 @@ from ...domain.enums import PageLayout, ReadingDirection, SourceType
 from ...domain.exceptions import LibraryError
 from ...domain.library import Bookmark, Collection, ComicSummary, Progress
 from ...domain.models import Comic, ComicDetails, Page
+from ...domain.sync import ServerBook
 from .connection import Database
 
 
@@ -233,6 +234,24 @@ class SqliteComicRepository:
                 (progress.current_page, progress.last_opened_at, progress.completed,
                  progress.completion_date, comic_id),
             )
+
+    # -- books on the user's servers ---------------------------------------------------
+    def link_server_book(self, comic_id: int, book: ServerBook) -> None:
+        with self._db.transaction() as tx:
+            tx.execute(
+                "INSERT INTO server_books (comic_id, server_id, kind, book, base) SELECT id, ?, ?, ?, ? FROM comics"
+                " WHERE id = ? ON CONFLICT (comic_id) DO UPDATE SET server_id = excluded.server_id,"
+                " kind = excluded.kind, book = excluded.book, base = excluded.base",
+                (book.server_id, book.kind, book.book, book.base, comic_id),
+            )
+
+    def server_book(self, comic_id: int) -> ServerBook | None:
+        rows = self._db.query("SELECT * FROM server_books WHERE comic_id = ?", (comic_id,))
+        return ServerBook(rows[0]["server_id"], rows[0]["kind"], rows[0]["book"], rows[0]["base"]) if rows else None
+
+    def forget_server(self, server_id: str) -> None:
+        with self._db.transaction() as tx:
+            tx.execute("DELETE FROM server_books WHERE server_id = ?", (server_id,))
 
     # -- reading stats ---------------------------------------------------------------
     def add_pages_read(self, day: str, pages: int) -> None:

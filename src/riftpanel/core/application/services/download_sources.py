@@ -25,6 +25,17 @@ def locked_address(url: str) -> str:
     return protect(url)
 
 
+def server_address(job) -> tuple[str, str] | None:
+    """The server and the address a server download came from, or None for other downloads."""
+    if not job.key.startswith(PREFIX):
+        return None
+    try:
+        server_id, _, rest = job.key[len(PREFIX):].split("|", 2)
+        return server_id, rest if rest.startswith(("http://", "https://")) else unprotect(job.secret)
+    except (ValueError, RiftPanelError):
+        return None
+
+
 class DownloadSources:
     """Where the download queue gets each download from."""
 

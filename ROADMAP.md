@@ -26,4 +26,4 @@
 - [x] **17. Watch folders**: new comics in a chosen folder join the library on their own
 - [x] **18. Reading stats**: pages read, streaks and finished books, on the home screen
 - [x] **19. Webtoon mode**: one long vertical scroll for webtoons and phone-style comics
-- [ ] **20. Progress sync**: reading progress shared with Komga and Kavita
+- [x] **20. Progress sync**: reading progress shared with Komga and Kavita

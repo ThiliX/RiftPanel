@@ -129,6 +129,8 @@ def elsewhere(title: str, series: str = "", issue: str = "", publisher: str = ""
 class LibraryViewModel(QObject):
     changed = Signal()
     selectionChanged = Signal()
+    placeSaved = Signal(int)  # a comic's reading place changed: comic id
+    readerClosed = Signal()
     noticeChanged = Signal()
     busyChanged = Signal()
 
@@ -376,7 +378,8 @@ class LibraryViewModel(QObject):
 
     @Slot(bool)
     def setCompleted(self, completed: bool) -> None:  # noqa: N802
-        self._try(lambda: self._service.set_completed(self._selected_id, completed))
+        if self._try(lambda: self._service.set_completed(self._selected_id, completed)):
+            self.placeSaved.emit(self._selected_id)
         self.refresh()
 
     @Slot(int, str)
@@ -504,6 +507,7 @@ class LibraryViewModel(QObject):
     @Slot(int)
     def readFromStart(self, comic_id: int) -> None:  # noqa: N802
         if self._try(lambda: self._service.restart(comic_id)):
+            self.placeSaved.emit(comic_id)  # back to the start on the server too
             self.read(comic_id)
 
     @Slot(QUrl)
@@ -537,8 +541,8 @@ class LibraryViewModel(QObject):
     def flush(self) -> None:
         self._saver.stop()
         position, self._position = self._position, None
-        if position:
-            self._try(lambda: self._service.save_position(*position))
+        if position and self._try(lambda: self._service.save_position(*position)):
+            self.placeSaved.emit(position[0])
         turned, self._turned = self._turned, 0
         if turned:
             self._try(lambda: self._service.record_pages(turned))
@@ -551,3 +555,4 @@ class LibraryViewModel(QObject):
         self._last_page.clear()
         self.flush()
         self.refresh()
+        self.readerClosed.emit()

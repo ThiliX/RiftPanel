@@ -68,14 +68,14 @@ FocusScope {
     // Keeps controls readable when a zoomed page reaches under them.
     Rectangle {
         visible: opacity > 0
-        opacity: screen.controlsShown && screen.zoomed && !reader.webtoon ? 1 : 0
+        opacity: screen.controlsShown && (screen.zoomed || reader.webtoon) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
         width: parent.width; height: 56
         color: "#E6060716"
     }
     Rectangle {
         visible: opacity > 0
-        opacity: screen.controlsShown && screen.zoomed && !reader.webtoon ? 1 : 0
+        opacity: screen.controlsShown && (screen.zoomed || reader.webtoon) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220 } }
         anchors.bottom: parent.bottom
         width: parent.width; height: 60

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A full user guide with pictures: docs/user-guide.md
+- In a webtoon, the reader's controls sit on a dark band so they never cover the art; the Shortcuts list includes the webtoon keys and the mouse's back button
+- About: the credit for Discover's comics and Metron's details had the wrong heading
+- Progress sync: comics you downloaded from your own Komga or Kavita server send the page you're on back to that server, and when you have read further there (in its own reader or another app), RiftPanel carries on from that page. On by default once the internet is allowed; switch it off in Settings, Internet. Only your own server hears it, and Kavita's key is never stored with the comic
 - Webtoon mode: comics drawn as tall strips open as one long vertical scroll. The wheel, Space, Page Up and Page Down scroll; the arrow keys jump a page; Ctrl and the wheel, or + and -, widen the column. Very tall strips are shown in slices, so nothing is cut off. "Read as" on a comic's page (or in the reader's quick settings) chooses Book or Webtoon for any comic
 - Reading stats on Home: your reading streak, pages read this week with a bar for each day, and how many comics you have finished. Counted from the pages you turn (skipping ahead doesn't count), and kept only on your computer
 - Watch folders: choose folders in Settings, Library, and new comics you put in them (or in folders inside them) join your library on their own. Files still being copied are waited for, and a comic you remove isn't added again

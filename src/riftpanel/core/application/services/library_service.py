@@ -12,6 +12,7 @@ from ...domain.exceptions import DuplicateComicError, LibraryError, SourceUnavai
 from ...domain.library import Bookmark, Collection, ComicSummary
 from ...domain.models import Comic
 from ...domain.stats import ReadingStats, reading_stats
+from ...domain.sync import Place, ServerBook
 from ..ports.comic_repository import ComicRepository
 from ..ports.page_source import PageSource
 
@@ -110,6 +111,31 @@ class LibraryService:
         old = self._repository.progress(comic_id)
         new = replace(old, current_page=page, last_opened_at=old.last_opened_at or self._clock())
         if at_end and not old.completed:
+            new = replace(new, completed=True, completion_date=self._clock())
+        if new != old:
+            self._repository.save_progress(comic_id, new)
+
+    # -- books on the user's servers --------------------------------------------
+    def link_server_book(self, comic_id: int, book: ServerBook) -> None:
+        self._repository.link_server_book(comic_id, book)
+
+    def server_book(self, comic_id: int) -> ServerBook | None:
+        return self._repository.server_book(comic_id)
+
+    def forget_server(self, server_id: str) -> None:
+        self._repository.forget_server(server_id)
+
+    def place(self, comic_id: int) -> tuple[Place, int]:
+        """Where the reader is in a comic, and how many pages it has."""
+        progress = self._repository.progress(comic_id)
+        comic = self.get(comic_id)
+        return Place(progress.current_page, progress.completed), len(comic.pages)
+
+    def move_to(self, comic_id: int, place: Place) -> None:
+        """Take a place read elsewhere (on the user's server)."""
+        old = self._repository.progress(comic_id)
+        new = replace(old, current_page=place.page, last_opened_at=old.last_opened_at or self._clock())
+        if place.done and not old.completed:
             new = replace(new, completed=True, completion_date=self._clock())
         if new != old:
             self._repository.save_progress(comic_id, new)

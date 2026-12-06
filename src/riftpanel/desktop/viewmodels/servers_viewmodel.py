@@ -121,6 +121,8 @@ class ServersViewModel(QObject):
     def remove(self, server_id: str) -> None:
         try:
             self._service.remove(server_id)
+            if self._library is not None:
+                self._library.forget_server(server_id)  # its comics stay, no longer linked to it
         except RiftPanelError as error:
             self._error = str(error)
         self._servers = self._service.servers()

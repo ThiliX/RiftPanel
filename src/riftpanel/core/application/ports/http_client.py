@@ -32,3 +32,15 @@ class HttpTransport(Protocol):
         progress: Progress = lambda done, total: None,
     ) -> Answer:
         """``write`` receives the body in pieces; without it the body is returned."""
+
+    def send(
+        self,
+        service: Service,
+        url: str,
+        method: str,
+        payload: bytes,
+        headers: Mapping[str, str],
+        limit: int,
+        stopped: Callable[[], bool],
+    ) -> Answer:
+        """POST or PATCH a small JSON body. Never follows a redirect."""
