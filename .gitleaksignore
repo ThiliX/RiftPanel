@@ -1,0 +1,5 @@
+# Findings checked by hand and known not to be secrets. Each line excuses one finding only
+# (commit:file:rule:line), so anything new in the same file is still reported.
+
+# An Internet Archive item name ("ia-cartoonsbymccutc00mccu_0") in a test, not a key.
+7e679e0f205ae45d98deeff15ab621175c289e0b:tests/unit/test_archive_search.py:generic-api-key:34
