@@ -2,13 +2,16 @@ name: Security
 
 # Known vulnerabilities in the locked libraries, risky code patterns, and secrets
 # committed by mistake. Runs on every pull request, on main, and once a week, so a
-# vulnerability published after a release is still noticed.
+# vulnerability published after a release is still noticed. On a pull request or a push,
+# the secrets scan reads only the new commits; the weekly and hand-started runs read the
+# whole history.
 on:
   pull_request:
   push:
     branches: [main]
   schedule:
     - cron: "17 3 * * 1"
+  workflow_dispatch:  # "Run workflow" on the Actions tab: the full scan, whenever wanted
 
 permissions:
   contents: read
